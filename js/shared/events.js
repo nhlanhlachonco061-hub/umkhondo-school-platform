@@ -1,0 +1,8 @@
+"use strict";
+/* ================= EVENTS ================= */
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g){closeD();const v=g.dataset.go;v.includes("/")?go(v.split("/")[1],v.split("/")[0]):go(v);return}const b=e.target.closest("[data-a]");if(b&&!b.disabled){ACT[b.dataset.a]?.(b.dataset.x,b.dataset.y);return}if(e.target.closest("#menu a"))$("#menu").close();if(e.target===dlg())closeD();if(e.target===$("#menu"))$("#menu").close()});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("g[role=button]")){e.preventDefault();ACT[e.target.dataset.a](e.target.dataset.x)}if((e.key==="Enter"||e.key===" ")&&e.target.matches("label.btn")){e.preventDefault();e.target.querySelector("input").click()}});
+document.addEventListener("change",e=>CH[e.target.dataset?.c]?.(e.target));
+document.addEventListener("input",e=>IN[e.target.dataset?.in]?.(e.target));
+document.addEventListener("submit",async e=>{e.preventDefault();const f=e.target;if(f.id!=="df"||!onForm||f.dataset.busy)return;if(f.dataset.old)return toast("The demo changed in another tab. Close this form and open it again");for(const x of f.elements)if(x.required&&(x.type==="checkbox"?!x.checked:x.type==="radio"?!f.elements[x.name].value:!String(x.value).trim())){x.focus();return toast(x.type==="radio"?"Answer every question first":"Please complete: "+(x.closest("label")?.firstChild?.textContent?.trim()||x.closest("label")?.textContent.trim()))}
+ f.dataset.busy=1;let m;try{m=await onForm(Object.fromEntries(new FormData(f)),f.elements)}catch(x){delete f.dataset.busy;return toast(x.message||"That did not work. Try again")}if(m?.err){delete f.dataset.busy;return toast(m.err)}onForm=null;closeD();render();if(m)toast(m)});
