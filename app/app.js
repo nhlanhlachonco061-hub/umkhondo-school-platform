@@ -27,7 +27,7 @@ const codeField=()=>field("6-digit code",{name:"code",class:"code",inputmode:"nu
 
 /* ---------- Sign in ---------- */
 let user=null,run=0;
-const signIn=()=>show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"},"Use the account your school gave you."),
+const signIn=()=>{const visit=el("div",{});tryIt(visit);show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"},"Use the account your school gave you."),
  form(async f=>{const{error}=await db.auth.signInWithPassword({email:f.get("email").trim(),password:f.get("password")});
   if(!error)return start();
   if(offline(error))return problem(error);
@@ -35,7 +35,14 @@ const signIn=()=>show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"}
   /* The same words for a wrong email and a wrong password, so nobody can find out who has an account */
   return error.status===400?"That email or password is not right.":problem(error)},"Sign in",
   field("Email",{name:"email",type:"email",autocomplete:"username"}),field("Password",{name:"password",type:"password",autocomplete:"current-password"})),
- el("p",{class:"soft small mt"},"Forgot your password? Ask your school office to reset it.")));
+ el("p",{class:"soft small mt"},"Forgot your password? Ask your school office to reset it."),visit))};
+
+/* Visitors: a private pretend school, with no account. The button shows only where visitors are allowed */
+const tryIt=async box=>{try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
+ const f=form(async()=>{const{error}=await db.auth.signInAnonymously();
+  if(error)return error.status===429?"Many people are trying it right now. Please try again in a while.":problem(error);
+  await start()},"Try it without an account");f.querySelector("button").classList.add("alt");
+ box.className="visit";box.append(el("h2",{},"Just looking?"),el("p",{class:"soft"},"Explore a pretend school as a teacher and as a parent. Other visitors cannot see what you do."),f)};
 
 const verify=factorId=>async f=>{const code=f.get("code").replace(/\D/g,"");const{error}=await db.auth.mfa.challengeAndVerify({factorId,code});
  if(!error)return start();
@@ -52,13 +59,20 @@ const setUpCode=async old=>{
   el("details",{},el("summary",{},"I cannot scan the picture"),el("p",{class:"small mt"},"Type this key into the app. Do not share it with anyone."),el("p",{class:"key mt"},f.totp.secret)),
   form(verify(f.id),"Finish",codeField())))};
 
+/* The strip under the header */
+const note=()=>{$("#test").hidden=!CONFIG.test;$("#test").textContent=user?.is_anonymous?"You are trying a pretend school. Use invented names only. Closing this tab ends your visit.":"Test system. Use invented people only."};
+
 /* ---------- After signing in ---------- */
 let jobs=[],classes=[],kids=[],page="";
 const tryAgain=(title,e,again)=>show(title,tabs(),card(el("h1",{},"We could not open this page"),el("p",{class:"err",role:"alert"},problem(e)),el("p",{class:"mt"},el("button",{class:"btn m",type:"button",onclick:again},"Try again"))));
 async function start(){const me=++run,late=()=>me!==run;
  try{const{data:{session}}=await db.auth.getSession();if(late())return;
-  out.hidden=!session;if(!session){user=null;return signIn()}
-  user=session.user;if(work.uid!==user.id)work={uid:user.id,key:"",was:{},now:{}};
+  out.hidden=!session;if(!session){user=null;note();return signIn()}
+  user=session.user;note();
+  if(user.is_anonymous){const{error}=await db.rpc("start_trial");if(late())return;
+   if(error&&!offline(error)){user=null;await db.auth.signOut({scope:"local"});out.hidden=true;note();signIn();toast(error.hint==="trial_full"?"Many people are trying it right now. Please try again later.":"This visit has ended. You can start a new one.");return}
+   ok({error})}
+  if(work.uid!==user.id)work={uid:user.id,key:"",was:{},now:{}};
   const[j,g,own]=await Promise.all([db.from("memberships").select("school_id,role").eq("user_id",user.id).eq("active",true),db.from("guardians").select("learner_id").eq("user_id",user.id),db.from("learners").select("id").eq("user_id",user.id)]);
   if(late())return;jobs=ok(j);const ids=[...new Set([...ok(g).map(x=>x.learner_id),...ok(own).map(x=>x.id)])];
   if(jobs.length&&ok(await db.rpc("second_step_on"))){
@@ -177,7 +191,6 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=kids.find(x=>x.id===F.k
 out.addEventListener("click",async()=>{if(!leaveOk())return;drop();run++;const{error}=await db.auth.signOut({scope:"local"});if(error)sessionStorage.clear();location.reload()});
 addEventListener("beforeunload",e=>{if(changed().length)e.preventDefault()});
 /* When the sign-in ends by itself. What was being filled in is kept for the same person */
-db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&user)setTimeout(()=>{user=null;run++;out.hidden=true;signIn()},0)});
-$("#test").hidden=!CONFIG.test;
+db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&user)setTimeout(()=>{user=null;run++;out.hidden=true;note();signIn()},0)});
 start();
 })();

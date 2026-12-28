@@ -119,6 +119,41 @@ set role authenticated;
 select t.be(1); select t.sees('suspended school: principal sees nothing','public.learners',0);
 select t.be(5); select t.sees('suspended school: parent sees nothing','public.learners',0);
 reset role;
+-- Visitors trying the platform
+reset role;
+insert into auth.users(id,is_anonymous) values (t.id(21),true),(t.id(22),true);
+create function t.visit(n int, anon boolean default true) returns void language sql as $$ select set_config('request.jwt.claims', json_build_object('sub',t.id(n),'aal','aal1','is_anonymous',anon)::text, false) $$;
+create function t.trial(what text, want text) returns void language plpgsql as $$ declare g text := 'started'; begin
+  begin perform public.start_trial(); exception when others then g := sqlstate; end; insert into t.r values(g=want, what||' ('||g||')'); end $$;
+create table t.before as select (select count(*) from public.audit_log) n, (select count(*) from public.learners) l;
+set role authenticated;
+select t.visit(21); select t.trial('visitor trial is off unless switched on','42501');
+reset role; select t.does('trial cannot be on while the second step is on','update private.settings set visitor_trial=true',-1);
+update private.settings set second_step=false, visitor_trial=true; set role authenticated;
+select t.visit(8,false); select t.trial('a normal account cannot start a trial','42501');
+select t.visit(21); select t.trial('visitor starts a trial','started'); select t.trial('asking twice is harmless','started');
+select t.sees('visitor has one school','public.schools',1);
+select t.sees('visitor sees 8 pretend learners only','public.learners',8);
+select t.does('visitor saves a mark','update public.marks set mark=99 where learner_id in (select learner_id from public.guardians)',2);
+select t.does('visitor cannot make themselves principal','update public.memberships set role=''principal''',-1);
+select t.does('visitor cannot clear trials','select private.clear_old_trials()',-1);
+select t.does('visitor cannot reach the trial list','select * from private.trials',-1);
+select t.visit(22); select t.trial('second visitor starts','started');
+select t.sees('second visitor sees only their own 8','public.learners',8);
+select t.sees('second visitor does not see the first one''s mark','public.marks where mark=99',0);
+reset role;
+select t.sees('trials stay out of the history','public.audit_log a, t.before b where a.id = (select max(id) from public.audit_log) and (select count(*) from public.audit_log) <> b.n',0);
+update private.trials set started_at = now() - interval '2 days' where user_id = t.id(21);
+select private.clear_old_trials();
+select t.sees('old trial account is gone','auth.users where id=t.id(21)',0);
+select t.sees('newer trial and other schools stay','public.schools',3);
+select t.sees('only the old trial''s learners went','t.before b where (select count(*) from public.learners) = b.l + 8',1);
+select t.sees('normal accounts stay','auth.users where not is_anonymous',10);
+insert into private.trials(school_id,user_id) select gen_random_uuid(), gen_random_uuid() from generate_series(1,299);
+insert into auth.users(id,is_anonymous) values (t.id(23),true); set role authenticated;
+select t.visit(23); select t.trial('a limit stops floods','P0001');
+reset role;
+
 select t.sees('every table has its rules switched on','pg_class c where relnamespace=''public''::regnamespace and relkind=''r'' and not relrowsecurity',0);
 
 select case when ok then 'ok   ' else 'FAIL ' end||what from t.r;
