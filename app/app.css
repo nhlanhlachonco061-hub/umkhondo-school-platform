@@ -10,3 +10,5 @@ main:focus{outline:none}[hidden]{display:none!important}
 .save{position:sticky;bottom:0;background:#fff;padding:.8rem 0}
 .reg .no{width:2.5rem;color:var(--soft)}
 @media(max-width:760px){.reg .no{display:none}.reg .seg{flex-wrap:nowrap}}
+.pages{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1.2rem}.pages button{border:0;border-radius:999px;background:var(--tint);min-height:44px;padding:.3rem 1.1rem;font-weight:600}.pages button[aria-current]{background:var(--blue);color:#fff}
+summary{cursor:pointer;min-height:32px}

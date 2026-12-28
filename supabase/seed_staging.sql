@@ -32,3 +32,5 @@ join public.learners l on l.admission_no = s.admission_no and l.school_id = '5c4
 join public.classes c on c.name = s.class and c.school_id = l.school_id and c.year = 2026
 on conflict do nothing;
 drop table seed_learners;
+-- Test system only: staff sign in with a password alone. Never do this where real learners are.
+update private.settings set second_step = false;

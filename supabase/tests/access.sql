@@ -47,6 +47,16 @@ select t.sees('teacher without second step sees no learners','public.learners',0
 select t.sees('teacher without second step sees own membership','public.memberships',1);
 select t.does('teacher without second step cannot save a register',format('insert into public.attendance(learner_id,class_id,day,status) values(%L,%L,''2026-08-19'',''present'')',t.id(201),t.id(301)),-1);
 
+select t.sees('the app is told the second step is on','(select public.second_step_on() x) q where x',1);
+select t.does('nobody can switch the second step off','update private.settings set second_step=false',-1);
+reset role; update private.settings set second_step=false; set role authenticated;
+select t.sees('second step off (test system): teacher sees own class','public.learners',2);
+select t.be(8,'aal1');
+select t.sees('second step off: stranger still sees nothing','public.learners',0);
+select t.be(5,'aal1');
+select t.sees('second step off: parent still sees own child only','public.learners',1);
+reset role; update private.settings set second_step=true; set role authenticated;
+
 select t.be(2);
 select t.sees('teacher sees own class only','public.learners',2);
 select t.sees('class teacher sees all subjects in own class','public.marks',3);
@@ -60,6 +70,7 @@ select t.does('no register before the learner joined',format('insert into public
 select t.does('teacher cannot take another class register',format('insert into public.attendance(learner_id,class_id,day,status) values(%L,%L,''2026-08-19'',''present'')',t.id(203),t.id(302)),-1);
 select t.does('teacher enters own subject mark',format('insert into public.marks(assessment_id,learner_id,class_id,mark) values(%L,%L,%L,55)',t.id(401),t.id(202),t.id(301)),1);
 select t.does('class teacher cannot change another subject',format('update public.marks set mark=99 where assessment_id=%L',t.id(402)),0);
+select t.does('teacher clears a wrong mark',format('update public.marks set mark=null where assessment_id=%L and learner_id=%L',t.id(401),t.id(202)),1);
 select t.does('mark above 100 refused',format('update public.marks set mark=101 where assessment_id=%L',t.id(401)),-1);
 select t.does('teacher cannot add learners',format('insert into public.learners(school_id,admission_no,first_name,last_name) values(%L,''9'',''X'',''Y'')',t.id(101)),-1);
 select t.does('teacher cannot delete marks','delete from public.marks',-1);
