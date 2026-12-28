@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in | Umkhondo</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#04462e">
+<!-- Only this site's own scripts may run, and data may go only to the Umkhondo database. Change the address here and in config.js together. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://kbmwqxvjtjxmsutmpweb.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="../assets/icons/favicon.svg">
+<link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../css/shared.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top"><div class="bar"><a class="brand" href="../index.html"><img class="mark" src="../assets/icons/favicon.svg" alt=""><span>Umkhondo</span></a><span class="grow"></span><button class="tb" id="signout" type="button" hidden>Sign out</button></div></header>
+<div class="test" id="test" hidden>Test system. Use invented people only.</div>
+<main class="wrap" id="root" tabindex="-1"><p>Loading…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="wrap">Umkhondo needs JavaScript to sign you in.</p></noscript>
+<script src="vendor/supabase-2.121.0.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
