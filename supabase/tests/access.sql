@@ -242,6 +242,24 @@ select t.be(14,'aal1'); select t.sees('admin needs the second step','public.admi
 select t.be(8);
 select t.sees('stranger sees no '||x,'public.'||x,0) from unnest(array['districts','district_officials','platform_admins','homework','notices','timetable','absence_notes','teams','team_members','team_events','team_attendance','questions','applications','district_actions']) x;
 select t.does('stranger cannot add a school',format('select public.add_school(''X'',%L)',t.id(501)),-1);
+-- Dashboard numbers. Learner 201 was away 6 of 10 recent days and is reported away today.
+reset role;
+insert into public.attendance(learner_id,class_id,day,status) select t.id(201),e.class_id,d::date,case when row_number() over (order by d) <= 6 then 'absent' else 'present' end
+  from public.enrolments e, generate_series((now() at time zone 'Africa/Johannesburg')::date - 10, (now() at time zone 'Africa/Johannesburg')::date - 1, interval '1 day') d where e.learner_id = t.id(201) and e.left_on is null
+  on conflict (learner_id, day) do update set status = excluded.status;
+insert into public.absence_notes(learner_id,school_id,from_day,to_day,reason) values (t.id(201),t.id(101),(now() at time zone 'Africa/Johannesburg')::date,(now() at time zone 'Africa/Johannesburg')::date,'Private reason');
+set role authenticated;
+create temp view hl as select x->>'id' id from jsonb_array_elements(public.class_health(array[t.id(301),t.id(302),t.id(303)])->'learners') x;
+select t.be(1); select t.sees('principal sees who to check in with',format('hl where id=%L',t.id(201)),1);
+select t.be(2); select t.sees('teacher sees who to check in with',format('hl where id=%L',t.id(201)),1);
+select t.be(7); select t.sees('another principal does not',format('hl where id=%L',t.id(201)),0);
+select t.be(5); select t.sees('a parent does not','hl',0); select t.sees('a parent gets no average','(select public.class_health(array[t.id(301)]) j) x where j->>''average'' is not null',0);
+select t.be(1,'aal1'); select t.sees('check-in list needs the second step','hl',0);
+select t.be(11); select t.sees('coach sees who is away today','public.team_away((select id from public.teams limit 1),(now() at time zone ''Africa/Johannesburg'')::date)',1);
+select t.sees('coach does not see the reason','public.absence_notes',0);
+reset role; create temp table tid as select id from public.teams limit 1; grant select on tid to authenticated; set role authenticated;
+select t.be(2); select t.sees('teacher cannot ask about a team','public.team_away((select id from tid),(now() at time zone ''Africa/Johannesburg'')::date)',0);
+select t.be(8); select t.sees('stranger cannot ask about a team','public.team_away((select id from tid),(now() at time zone ''Africa/Johannesburg'')::date)',0);
 -- Reset codes. Teacher 2 belongs to school A only. Teacher 4 is also a parent in school B.
 reset role; insert into public.guardians(learner_id,user_id) values (t.id(204),t.id(4)); insert into public.memberships(school_id,user_id,role) values (t.id(101),t.id(15),'coach'); set role authenticated;
 create temp table rc(k text, c text); grant all on rc to service_role;

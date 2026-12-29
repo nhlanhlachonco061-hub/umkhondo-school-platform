@@ -1,5 +1,5 @@
 "use strict";
-/* Sign-in, the second step for staff, the class register, marks, and the page for parents and learners. The other pages are in portals.js.
+/* Sign-in, the second step for staff, the class register, marks, and the page for parents and learners. The look is in design.js and the other pages are in portals.js.
    What a person may see or change is decided by the database (supabase/migrations). Hiding something here is never the protection. */
 const $=s=>document.querySelector(s),root=$("#root"),out=$("#signout");
 /* sessionStorage: closing the tab signs you out, which matters on a shared school computer */
@@ -10,7 +10,7 @@ const db=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{storage:sessionStora
 const el=(tag,at={},...kids)=>{const e=document.createElement(tag);
  for(const[k,v]of Object.entries(at)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}
  e.append(...kids.flat(9).filter(k=>k!=null&&k!==false));return e};
-const show=(title,...kids)=>{document.title=title+" | Umkhondo";root.replaceChildren(...kids.flat(9).filter(Boolean));root.focus({preventScroll:true});scrollTo(0,0)};
+const show=(title,...kids)=>{document.title=title+" | Umkhondo";drawTop();root.replaceChildren(...kids.flat(9).filter(Boolean));root.focus({preventScroll:true});scrollTo(0,0)};
 let tt;const toast=t=>{$("#toast").textContent=t;clearTimeout(tt);tt=setTimeout(()=>$("#toast").textContent="",4000)};
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const longDay=d=>new Date(d+"T12:00").toLocaleDateString("en-ZA",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -20,13 +20,14 @@ const ok=({data,error})=>{if(error)throw error;return data};
 /* A form that shows its own error and cannot be sent twice */
 const form=(send,label,...fields)=>{const err=el("p",{class:"err",role:"alert"}),b=el("button",{class:"btn m",type:"submit"},label);
  return el("form",{onsubmit:async e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;err.textContent="";try{const m=await send(new FormData(e.target));if(m)err.textContent=m}catch(x){err.textContent=problem(x)}b.disabled=false}},...fields,err,b)};
-const card=(...kids)=>el("section",{class:"p card"},...kids);
+/* Before signing in, a card stands next to the photo */
+const card=(...kids)=>{const c=el("section",{class:"p card"},...kids);return roles.length?c:gate(c)};
 const field=(label,at)=>el("label",{class:"l"},label,el("input",{required:true,...at}));
 const codeField=()=>field("6-digit code",{name:"code",class:"code",inputmode:"numeric",autocomplete:"one-time-code",pattern:"[0-9 ]{6,7}",title:"Six numbers",maxlength:7});
 
 /* ---------- Sign in ---------- */
 let user=null,run=0;
-const signIn=()=>{const visit=el("div",{});tryIt(visit);show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"},"Use the account your school gave you."),
+const signIn=()=>{roles=[];role=page="";const visit=el("div",{}),more=el("div",{});tryIt(visit,more);show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"},"Use the account your school gave you."),
  form(async f=>{const{error}=await db.auth.signInWithPassword({email:f.get("email").trim(),password:f.get("password")});
   if(!error)return start();
   if(offline(error))return problem(error);
@@ -34,13 +35,14 @@ const signIn=()=>{const visit=el("div",{});tryIt(visit);show("Sign in",card(el("
   /* The same words for a wrong email and a wrong password, so nobody can find out who has an account */
   return error.status===400?"That email or password is not right.":problem(error)},"Sign in",
   field("Email",{name:"email",type:"email",autocomplete:"username"}),field("Password",{name:"password",type:"password",autocomplete:"current-password"})),
- el("p",{class:"soft small mt"},"Forgot your password? Ask your school office for a reset code."),el("p",{},el("button",{class:"lk",type:"button",onclick:()=>resetPage()},"I have a reset code")),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),visit))};
+ el("p",{class:"soft small mt"},"Forgot your password? Ask your school office for a reset code."),el("p",{},el("button",{class:"lk",type:"button",onclick:()=>resetPage()},"I have a reset code")),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),visit),more)};
 
 /* Visitors: a private pretend school, with no account. The button shows only where visitors are allowed */
-const tryIt=async box=>{try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
- const f=form(async()=>{const{error}=await db.auth.signInAnonymously();
+const tryIt=async(box,more)=>{try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
+ const enter=async r=>{const{error}=await db.auth.signInAnonymously();
   if(error)return error.status===429?"Many people are trying it right now. Please try again in a while.":problem(error);
-  await start()},"Try it without an account");f.querySelector("button").classList.add("alt");
+  if(r)history.replaceState(history.state,"",`#${r}-`);await start()};more.append(doors(enter));
+ const f=form(()=>enter(""),"Try it without an account");f.querySelector("button").classList.add("alt");
  box.className="visit";box.append(el("h2",{},"Just looking?"),el("p",{class:"soft"},"Explore a pretend school as a principal, teacher, parent, learner and more. Other visitors cannot see what you do."),f)};
 
 const verify=factorId=>async f=>{const code=f.get("code").replace(/\D/g,"");const{error}=await db.auth.mfa.challengeAndVerify({factorId,code});
@@ -59,11 +61,12 @@ const setUpCode=async old=>{
   form(verify(f.id),"Finish",codeField())))};
 
 /* The strip under the header */
-const note=()=>{$("#test").hidden=!CONFIG.test;$("#test").textContent=user?.is_anonymous?"You are trying a pretend school. Use invented names only. Closing this tab ends your visit.":"Test system. Use invented people only."};
+const note=()=>{$("#test").hidden=!CONFIG.test;const[b,s]=user?.is_anonymous?["Pretend school","Use invented names only. Closing this tab ends your visit."]:["Test system","Use invented people only."];$("#test b").textContent=b;$("#test span").textContent=s};
 
 /* ---------- After signing in ---------- */
-let jobs=[],classes=[],family=[],kids=[],roles=[],role="",page="";
-const tryAgain=(title,e,again)=>show(title,tabs(),card(el("h1",{},"We could not open this page"),el("p",{class:"err",role:"alert"},problem(e)),el("p",{class:"mt"},el("button",{class:"btn m",type:"button",onclick:again},"Try again"))));
+const ROLE_TITLE={principal:"Principal",teacher:"Teacher",parent:"Parent",learner:"Learner",coach:"Coach",adviser:"Career Adviser",district:"District Official",admin:"Umkhondo Admin"};
+let jobs=[],classes=[],family=[],kids=[],roles=[],role="",page="",ready="",fullName="";
+const tryAgain=(title,e,again)=>show(title,card(el("h1",{},"We could not open this page"),el("p",{class:"err",role:"alert"},problem(e)),el("p",{class:"mt"},el("button",{class:"btn m",type:"button",onclick:again},"Try again"))));
 async function start(){const me=++run,late=()=>me!==run;
  try{const{data:{session}}=await db.auth.getSession();if(late())return;
   out.hidden=!session;if(!session){user=null;note();return signIn()}
@@ -73,8 +76,8 @@ async function start(){const me=++run,late=()=>me!==run;
    ok({error})}
   if(work.uid!==user.id)work={uid:user.id,key:"",was:{},now:{}};
   const mine=t=>db.from(t).select("user_id").eq("user_id",user.id);
-  const[j,g,own,off,adm]=await Promise.all([db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true),db.from("guardians").select("learner_id").eq("user_id",user.id),db.from("learners").select("id").eq("user_id",user.id),mine("district_officials").eq("active",true),mine("platform_admins")]);
-  if(late())return;jobs=ok(j);const wards=ok(g).map(x=>x.learner_id),self=ok(own).map(x=>x.id),ids=[...new Set([...wards,...self])],staff=jobs.length||ok(off).length||ok(adm).length;
+  const[me_,j,g,own,off,adm]=await Promise.all([db.from("profiles").select("full_name").eq("id",user.id).maybeSingle(),db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true),db.from("guardians").select("learner_id").eq("user_id",user.id),db.from("learners").select("id").eq("user_id",user.id),mine("district_officials").eq("active",true),mine("platform_admins")]);
+  if(late())return;fullName=ok(me_)?.full_name||"";ready="";jobs=ok(j);const wards=ok(g).map(x=>x.learner_id),self=ok(own).map(x=>x.id),ids=[...new Set([...wards,...self])],staff=jobs.length||ok(off).length||ok(adm).length;
   if(staff&&ok(await db.rpc("second_step_on"))){
    const level=ok(await db.auth.mfa.getAuthenticatorAssuranceLevel());
    if(level.currentLevel!=="aal2"){const f=ok(await db.auth.mfa.listFactors());if(late())return;
@@ -84,17 +87,19 @@ async function start(){const me=++run,late=()=>me!==run;
    jobs=ok(await db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true))}
   /* A school that is switched off hides its name, and with it its pages */
   jobs=jobs.filter(x=>x.schools);
-  family=ids.length?ok(await db.from("learners").select("id,first_name,last_name,school_id,enrolments(left_on,class_id,classes(name)),schools(name)").in("id",ids)).map(k=>({...k,ward:wards.includes(k.id),self:self.includes(k.id)})).sort((a,b)=>a.first_name.localeCompare(b.first_name)):[];
+  family=ids.length?ok(await db.from("learners").select("id,first_name,last_name,school_id,enrolments(left_on,class_id,classes(name,grade)),schools(name)").in("id",ids)).map(k=>({...k,ward:wards.includes(k.id),self:self.includes(k.id)})).sort((a,b)=>a.first_name.localeCompare(b.first_name)):[];
   if(late())return;const has=r=>jobs.some(x=>x.role===r);
-  roles=[["principal","Principal",has("principal")],["teacher","Teacher",has("teacher")],["parent","Parent",family.some(k=>k.ward)],["learner","Learner",family.some(k=>k.self)],["coach","Coach",has("coach")],["adviser","Career adviser",has("adviser")],["district","District official",off.data.length],["admin","Umkhondo admin",adm.data.length]].filter(x=>x[2]);
-  if(!roles.length)return show("Welcome",roleRow(),card(el("h1",{},"You are signed in"),el("p",{},"Your account is not linked to a school yet, or the school is switched off. Ask the school office for a code, then choose “Use a code”.")));
-  const keep=sessionStorage.getItem("umkhondo-role");await openRole(roles.some(x=>x[0]===role)?role:roles.some(x=>x[0]===keep)?keep:roles[0][0]);
+  const can={principal:has("principal"),teacher:has("teacher"),parent:family.some(k=>k.ward),learner:family.some(k=>k.self),coach:has("coach"),adviser:has("adviser"),district:off.data.length,admin:adm.data.length};
+  roles=Object.entries(ROLE_TITLE).filter(([r])=>can[r]);
+  if(!roles.length)return show("Welcome",card(el("h1",{},"You are signed in"),el("p",{},"Your account is not linked to a school yet, or the school is switched off. Ask the school office for a code, then choose “Use a code”."),el("div",{class:"row mt"},el("button",{class:"btn m",type:"button",onclick:()=>useCode()},"Use a code"),el("button",{class:"btn",type:"button",onclick:()=>newPassword()},"Change password"))));
+  /* The address says which page. Without one: the role used last in this tab */
+  const at=address(),keep=[at.r,role,sessionStorage.getItem("umkhondo-role")].find(r=>roles.some(x=>x[0]===r));await openRole(keep||roles[0][0],at.r===keep?at.p:"");
  }catch(e){if(!late())tryAgain("Problem",e,start)}}
 /* One person can be, for example, a teacher and a parent. They look at one role at a time */
-async function openRole(r){const me=++run;const fresh=r!==role;role=r;sessionStorage.setItem("umkhondo-role",r);if(fresh)page="";
- try{kids=family.filter(k=>r==="parent"?k.ward:r==="learner"?k.self:false);classes=r==="principal"||r==="teacher"?await myClasses():[];if(me!==run)return;
-  const open=pages();if(!open.some(p=>p[0]===page))page=open[0][0];await PAGE[page]()}
- catch(e){if(me===run)tryAgain("Problem",e,()=>openRole(r))}}
+async function openRole(r,p){const me=++run;role=r;sessionStorage.setItem("umkhondo-role",r);
+ try{kids=family.filter(k=>r==="parent"?k.ward:r==="learner"?k.self:false);if(ready!==r){const c=r==="principal"||r==="teacher"?await myClasses():[];if(me!==run)return;classes=c;ready=r}
+  const open=pages();page=open.some(x=>x[0]===p)?p:open[0][0];history.replaceState({n:depth},"",`#${role}-${page}`);await PAGE[page]()}
+ catch(e){if(me===run)tryAgain("Problem",e,()=>openRole(r,p))}}
 
 /* A teacher gets the classes and subjects they teach. A principal gets every class in the school */
 async function myClasses(){const heads=role==="principal"?jobs.filter(j=>j.role==="principal").map(j=>j.school_id):[],cols="id,school_id,name,grade,year,schools(name)",now=+today().slice(0,4),m=new Map();
@@ -105,17 +110,14 @@ async function myClasses(){const heads=role==="principal"?jobs.filter(j=>j.role=
  const year=Math.max(...[...m.values()].map(c=>c.year));
  return[...m.values()].filter(c=>c.year===year).sort((x,y)=>x.grade-y.grade||x.name.localeCompare(y.name))}
 
-/* ---------- Pages and the rows of buttons that open them ---------- */
-const pages=()=>{const c=classes.length,N=["notices","Notices"],T=["timetable","Timetable"];return{
- principal:[["school","My school"],["learners","Learners"],["classes","Classes"],["staff","Staff"],...(c?[["register","Registers"],["marks","Marks"],T]:[]),N],
- teacher:c?[["register","Register"],["marks","Marks"],["homework","Homework"],T,N]:[N],
- parent:[["family",kids.length>1?"My children":"My child"],["homework","Homework"],T,N,["career","Career"]],learner:[["family","My record"],["homework","Homework"],T,N,["career","Career"]],
- coach:[["teams","My teams"],N],adviser:[["guidance","Questions"],N],district:[["district","My district"]],admin:[["admin","Schools"]]}[role]||[]};
-const go=(list,at,label,cls,open)=>el("nav",{class:cls,"aria-label":label},list.map(([p,t])=>el("button",{type:"button","aria-current":p===at?"page":null,onclick:()=>{if(p!==at&&leaveOk()){drop();open(p)}}},t)));
-const roleRow=()=>roles.length>1||!user?.is_anonymous?el("div",{class:"who"},roles.length>1?[el("span",{class:"soft"},"You are looking as"),go(roles,role,"Role","roles",openRole)]:null,user?.is_anonymous?null:[["Use a code",()=>useCode()],["Change password",()=>newPassword()]].map(([t,f])=>el("button",{class:"lk small",type:"button",onclick:()=>{if(leaveOk()){drop();f()}}},t))):null;
-const tabs=()=>el("div",{},roleRow(),pages().length>1?go(pages(),page,"Pages","pages",p=>{page=p;PAGE[p]()}):null);
+/* ---------- The pages of each role ---------- */
+const pages=()=>{const c=classes.length,N=["notices","Notices"],T=["timetable","Timetable"],D="Dashboard";return{
+ principal:[["school",D],["learners","Learners"],["classes","Classes"],["staff","Staff"],...(c?[["register","Class register"],["marks","Mark book"],T]:[]),N],
+ teacher:[["home",D],...(c?[["register","Class register"],["marks","Mark book"],["homework","Homework"],T]:[]),N],
+ parent:[["family",D],["homework","Homework"],T,N,["career","Career and applications"]],learner:[["family",D],["homework","Homework"],T,N,["career","Career and applications"]],
+ coach:[["teams",D],N],adviser:[["guidance",D],N],district:[["district",D]],admin:[["admin",D]]}[role]||[]};
 /* The child a parent is looking at */
-const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"row mb tools"},pickOne("Child",F,"kid",kids.map(x=>[x.id,full(x)]),again)):null;
+const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"kids",role:"group","aria-label":"Child"},kids.map(x=>el("button",{type:"button","aria-pressed":String(x.id===F.kid),onclick:()=>{F.kid=x.id;again()}},pic(full(x)),x.first_name))):null;
 
 /* What is being filled in: how it was saved and how it is now. One at a time */
 let work={uid:"",key:"",was:{},now:{}};
@@ -151,9 +153,9 @@ PAGE.register=async()=>{const me=++run,late=()=>me!==run,c=theClass(R);if(!R.day
   if(late())return;load(`reg|${c.id}|${R.day}`,Object.fromEntries(got.map(x=>[x.learner_id,x.status])));
   const btns=[],day=R.day,s=saver("Save register",()=>`${ls.filter(l=>work.now[l.id]).length} of ${ls.length} marked.`,rows=>db.from("attendance").upsert(rows.map(([learner_id,status])=>({learner_id,status,class_id:c.id,day})),{onConflict:"learner_id,day"}).select("learner_id"),"Register saved");
   const sync=()=>{for(const[b,id,v]of btns)b.setAttribute("aria-pressed",String(work.now[id]===v));s.sync()};
-  const row=(l,i)=>el("tr",{},el("td",{class:"no"},String(i+1)),el("td",{},full(l),told.filter(x=>x.learner_id===l.id).map(x=>el("div",{class:"small told"},"Parent: "+x.reason))),el("td",{},el("div",{class:"seg",role:"group","aria-label":full(l)},[["present","Here","P"],["late","Late","L"],["absent","Away","A"]].map(([v,t,k])=>{const b=el("button",{type:"button","data-v":k,onclick:()=>{work.now[l.id]=v;sync()}},t);btns.push([b,l.id,v]);return b}))));
+  const row=(l,i)=>el("tr",{},el("td",{class:"no"},String(i+1)),el("td",{},el("div",{class:"per"},pic(full(l)),el("div",{},full(l),told.filter(x=>x.learner_id===l.id).map(x=>el("div",{class:"small told"},"Parent: "+x.reason))))),el("td",{},el("div",{class:"seg",role:"group","aria-label":full(l)},[["present","Here","P"],["late","Late","L"],["absent","Away","A"]].map(([v,t,k])=>{const b=el("button",{type:"button","data-v":k,onclick:()=>{work.now[l.id]=v;sync()}},t);btns.push([b,l.id,v]);return b}))));
   const pickDay=choose(R,"day",PAGE.register);
-  show("Class register",tabs(),head("Class register",`${c.schools?.name??""}. Grade ${c.name}, ${longDay(R.day)}`),
+  show("Class register",head("Class register",`${c.schools?.name??""}. Grade ${c.name}, ${longDay(R.day)}`),
    el("section",{class:"p"},el("div",{class:"row mb tools"},pickOne("Class",R,"cls",classes.map(x=>[x.id,"Grade "+x.name]),PAGE.register),
     el("label",{},"Day",el("input",{class:"in",type:"date",value:R.day,min:c.year+"-01-01",max:lastDay(c),onchange:e=>{const v=e.target.value;if(!v||v>lastDay(c)||v<e.target.min)e.target.value=R.day;else pickDay(e)}})),
     ls.length?el("button",{class:"btn",type:"button",onclick:()=>{ls.forEach(l=>work.now[l.id]??="present");sync()}},"Mark the rest here"):null),
@@ -164,7 +166,7 @@ PAGE.register=async()=>{const me=++run,late=()=>me!==run,c=theClass(R);if(!R.day
 const markOf=v=>{const t=String(v??"").trim().replace(",",".");if(!t)return null;const n=Number(t);return/^\d{1,3}(\.\d{1,2})?$/.test(t)&&n<=100?n:NaN};
 PAGE.marks=async()=>{const me=++run,late=()=>me!==run,c=theClass(M);if(!c.subjects.includes(M.sub))M.sub=c.subjects[0]||"";
  const top=()=>[pickOne("Class",M,"cls",classes.map(x=>[x.id,"Grade "+x.name]),PAGE.marks),M.sub?pickOne("Subject",M,"sub",c.subjects.map(s=>[s,s]),PAGE.marks):null];
- try{if(!M.sub)return show("Marks",tabs(),head("Marks","Grade "+c.name),el("section",{class:"p"},el("div",{class:"row mb tools"},top()),el("p",{},"No teacher or subject has been added to this class yet.")));
+ try{if(!M.sub)return show("Mark book",head("Mark book","Grade "+c.name),el("section",{class:"p"},el("div",{class:"row mb tools"},top()),el("p",{},"No teacher or subject has been added to this class yet.")));
   const list=ok(await db.from("assessments").select("id,name,term,weight,released").eq("class_id",c.id).eq("subject",M.sub)).sort((a,b)=>b.term-a.term||a.name.localeCompare(b.name));
   if(!list.some(a=>a.id===M.as))M.as=list[0]?.id||"";const a=list.find(x=>x.id===M.as);
   const ls=await inClass(c.id),got=a?ok(await db.from("marks").select("learner_id,mark").eq("assessment_id",a.id)):[];if(late())return;
@@ -173,42 +175,52 @@ PAGE.marks=async()=>{const me=++run,late=()=>me!==run,c=theClass(M);if(!c.subjec
     if(error)return error.code==="23505"?"There is already one with this name in this term.":error.code==="42501"?"You may no longer have access to this class.":problem(error);
     drop();M.as=data.id;toast("Added");await PAGE.marks()},"Add",field("Name",{name:"name",maxlength:80,pattern:".*\\S.*",title:"Type a name",placeholder:"For example: Test 1"}),
     el("label",{class:"l"},"Term",el("select",{name:"term"},[1,2,3,4].map(t=>el("option",{value:t,selected:t===(a?.term||1)},"Term "+t)))),field("How much it counts, in %",{name:"weight",type:"number",min:1,max:100,value:25})));
-  if(!a){show("Marks",tabs(),head("Marks",`Grade ${c.name}, ${M.sub}`),el("section",{class:"p"},el("div",{class:"row tools"},top())),add);return}
+  if(!a){show("Mark book",head("Mark book",`Grade ${c.name}, ${M.sub}`),el("section",{class:"p"},el("div",{class:"row tools"},top())),add);return}
   load("mk|"+a.id,Object.fromEntries(got.filter(x=>x.mark!=null).map(x=>[x.learner_id,String(+x.mark)])));
   const s=saver("Save marks",()=>`${ls.filter(l=>String(work.now[l.id]??"").trim()).length} of ${ls.length} have a mark.`,rows=>{const bad=rows.find(([,v])=>Number.isNaN(markOf(v)));
     if(bad){const l=ls.find(x=>x.id===bad[0]);throw{say:`${l?full(l):"One learner"}: type a mark from 0 to 100.`}}
     return db.from("marks").upsert(rows.map(([learner_id,v])=>({learner_id,mark:markOf(v),class_id:c.id,assessment_id:a.id})),{onConflict:"assessment_id,learner_id"}).select("learner_id")},"Marks saved");
-  const row=(l,i)=>el("tr",{},el("td",{class:"no"},String(i+1)),el("td",{},full(l)),el("td",{class:"n"},el("input",{class:"in mini",inputmode:"decimal",autocomplete:"off",maxlength:6,"aria-label":"Mark for "+full(l),value:work.now[l.id]??"",oninput:e=>{work.now[l.id]=e.target.value.trim();s.sync()}})));
+  const row=(l,i)=>el("tr",{},el("td",{class:"no"},String(i+1)),el("td",{},el("div",{class:"per"},pic(full(l)),full(l))),el("td",{class:"n"},el("input",{class:"in mini",inputmode:"decimal",autocomplete:"off",maxlength:6,"aria-label":"Mark for "+full(l),value:work.now[l.id]??"",oninput:e=>{work.now[l.id]=e.target.value.trim();s.sync()}})));
   const rel=el("button",{class:"btn",type:"button",onclick:async()=>{if(changed().length)return toast("Save the marks first");
     if(!confirm(a.released?"Hide these marks from parents and learners?":"Show these marks to parents and learners?"))return;rel.disabled=true;
     const{data,error}=await db.from("assessments").update({released:!a.released}).eq("id",a.id).select("id");
     if(error||!data.length){rel.disabled=false;return toast(error?problem(error):"You may no longer have access to this class.")}
     toast(a.released?"Hidden from parents and learners":"Parents and learners can see these marks now");await PAGE.marks()}},a.released?"Hide from parents":"Show to parents");
-  show("Marks",tabs(),head("Marks",`Grade ${c.name}, ${M.sub}`),el("section",{class:"p"},el("div",{class:"row mb tools"},top(),pickOne("Test or assignment",M,"as",list.map(x=>[x.id,`Term ${x.term}: ${x.name}`]),PAGE.marks)),
+  show("Mark book",head("Mark book",`Grade ${c.name}, ${M.sub}`),el("section",{class:"p"},el("div",{class:"row mb tools"},top(),pickOne("Test or assignment",M,"as",list.map(x=>[x.id,`Term ${x.term}: ${x.name}`]),PAGE.marks)),
    el("div",{class:"row mb"},el("span",{class:"tag "+(a.released?"g":"w")},a.released?"Parents can see these":"Only staff can see these"),el("span",{class:"soft"},`Counts ${+a.weight}%`),rel),
    ls.length?[el("table",{class:"reg"},el("thead",{},el("tr",{},el("th",{class:"no"},"No."),el("th",{},"Learner"),el("th",{class:"n"},"Mark, %"))),el("tbody",{},ls.map(row))),s.bar]:el("p",{},"No learners are in this class.")),add);
   s.sync()}catch(e){if(!late())tryAgain("Marks",e,PAGE.marks)}};
 
 /* ---------- Parents and learners ---------- */
-PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid();
- try{const[at,mk,ab,te]=await Promise.all([db.from("attendance").select("day,status").eq("learner_id",k.id).gte("day",today().slice(0,4)+"-01-01").order("day",{ascending:false}),
+PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k),c=now?.class_id,wd=new Date(today()+"T12:00").getDay(),off=Promise.resolve({data:[]});
+ try{const[at,mk,ab,te,tt,hw,ns]=await Promise.all([db.from("attendance").select("day,status").eq("learner_id",k.id).gte("day",today().slice(0,4)+"-01-01").order("day",{ascending:false}),
    /* released is asked for here too: a parent who also teaches the class may see marks that are not out yet, but not on this page */
    db.from("marks").select("mark,assessments!inner(name,subject,term,weight,released)").eq("learner_id",k.id).eq("assessments.released",true).not("mark","is",null),
    db.from("absence_notes").select("id,from_day,to_day,reason,created_by").eq("learner_id",k.id).gte("to_day",addDays(today(),-14)).order("from_day"),
-   db.from("team_members").select("teams(name,practice,team_events(id,kind,day,note,result))").eq("learner_id",k.id)]);
-  if(late())return;const days=ok(at),marks=ok(mk),notes=ok(ab),teams=ok(te).map(x=>x.teams).filter(Boolean),n=s=>days.filter(d=>d.status===s).length,by={};
+   db.from("team_members").select("teams(name,practice,team_events(id,kind,day,note,result))").eq("learner_id",k.id),
+   c&&wd>0&&wd<6?db.from("timetable").select("period,subject").eq("class_id",c).eq("weekday",wd).order("period"):off,
+   c?db.from("homework").select("id,subject,title,due").eq("class_id",c).gte("due",today()).order("due"):off,
+   db.from("notices").select("id,title,body,created_at,class_id").eq("school_id",k.school_id).order("created_at",{ascending:false}).limit(20)]);
+  if(late())return;const days=ok(at),marks=ok(mk),notes=ok(ab),teams=ok(te).map(x=>x.teams).filter(Boolean),plan=ok(tt).filter(x=>x.subject),work_=ok(hw),news=ok(ns).filter(x=>!x.class_id||x.class_id===c).slice(0,3),n=s=>days.filter(d=>d.status===s).length,by={};
   for(const m of marks)(by[m.assessments.subject]??=[]).push(m);
-  const cls=k.enrolments.find(e=>!e.left_on)?.classes?.name,missed=days.filter(d=>d.status!=="present").slice(0,10);
-  show(full(k),tabs(),head(full(k),`${k.schools?.name??""}${cls?". Grade "+cls:""}`),kidRow(PAGE.family),
-   el("div",{class:"stats"},box(days.length?Math.round((days.length-n("absent"))/days.length*100)+"%":"–","At school this year"),box(String(n("absent")),"Days away"),box(String(n("late")),"Days late")),
-   el("div",{class:"g2"},el("section",{class:"p"},el("h2",{},"Marks"),marks.length?Object.keys(by).sort().map(s=>[el("h3",{class:"mt"},s),el("table",{},el("tbody",{},by[s].sort((a,b)=>b.assessments.term-a.assessments.term||a.assessments.name.localeCompare(b.assessments.name)).map(m=>el("tr",{},el("td",{},`Term ${m.assessments.term}: ${m.assessments.name}`),el("td",{class:"n"},el("b",{},+m.mark+"%"))))))]).flat():el("p",{class:"soft"},"No marks have been shared yet.")),
-    el("section",{class:"p"},el("h2",{},"Away or late"),missed.length?missed.map(d=>el("div",{class:"it f"},el("span",{class:"grow"},longDay(d.day)),el("span",{class:"tag "+(d.status==="absent"?"b":"w")},d.status==="absent"?"Away":"Late"))):el("p",{class:"soft"},days.length?"Never away or late this year.":"No registers have been taken yet.")),
-    role==="parent"?absencePart(k,notes,PAGE.family):null,
+  /* Each subject by how much its tests count, then the average of the subjects */
+  const subs=Object.keys(by).sort().map(s=>{const w=by[s].reduce((a,m)=>a+ +m.assessments.weight,0);return[s,Math.round(by[s].reduce((a,m)=>a+m.mark*m.assessments.weight,0)/w)]}),avg=subs.length?Math.round(subs.reduce((a,x)=>a+x[1],0)/subs.length):null;
+  const cls=now?.classes?.name,missed=days.filter(d=>d.status!=="present").slice(0,10),t=days.find(d=>d.day===today()),told=notes.find(x=>x.from_day<=today()&&x.to_day>=today()),fam=role==="parent",sub=`${cls?`Grade ${cls}. `:""}${k.schools?.name??""}`;
+  const reg=t?{present:"At school",late:"Came late",absent:"Away"}[t.status]:told?`Not taken yet. ${fam?"You reported":"Reported"} away: ${told.reason}`:"Not taken yet";
+  const sport=teams.flatMap(x=>x.team_events.filter(e=>e.day===today()).map(e=>`${x.name}, ${e.kind}${e.note?": "+e.note:""}`));
+  show(full(k),fam?band(full(k),full(k),sub,kidRow(PAGE.family)):band(full(k),`Hello, ${k.first_name}`,sub,kidRow(PAGE.family)),
+   el("div",{class:"stats"},tile(days.length?Math.round((days.length-n("absent"))/days.length*100)+"%":"–",`At school this year. ${n("absent")} away, ${n("late")} late`,jump("away"),"See the days"),tile(avg==null?"–":avg+"%","Average so far",jump("marks"),"See the marks"),tile(String(work_.length),"Homework still to do","homework","See the list",work_.some(x=>x.due<=addDays(today(),1))),tile(String(news.length),"Latest notices","notices","Read them")),
+   el("div",{class:"cols"},
+    panel("Today at school",el("div",{class:"line"},ic("clipboard-check"),el("div",{},el("b",{},"Register"),el("div",{class:"soft small"},reg))),plan.map(x=>el("div",{class:"line"},el("b",{},String(x.period)),el("div",{},x.subject))),sport.map(x=>el("div",{class:"line"},ic("trophy"),el("div",{},x))),wd===0||wd===6?none("No lessons today. It is the weekend."):plan.length?null:none("No lessons are on the timetable for today.")),
+    fam?absencePart(k,notes,PAGE.family):null,
+    el("section",{class:"p",id:"marks"},el("h2",{},"Marks"),subs.length?[el("div",{class:"bars"},subs.map(([s,v])=>bar(s,v,50))),el("details",{class:"mt"},el("summary",{},"Every test and assignment"),subs.map(([s])=>[el("h3",{class:"mt"},s),el("table",{},el("tbody",{},by[s].sort((a,b)=>b.assessments.term-a.assessments.term||a.assessments.name.localeCompare(b.assessments.name)).map(m=>el("tr",{},el("td",{},`Term ${m.assessments.term}: ${m.assessments.name}`),el("td",{class:"n"},el("b",{},+m.mark+"%"))))))]))]:none("No marks have been shared yet.")),
+    panel("Latest notices",news.length?news.map(x=>el("div",{class:"it"},el("b",{},x.title),x.body?el("p",{class:"small pre"},x.body.length>140?x.body.slice(0,140)+"…":x.body):null)):none("No notices yet.")),
+    el("section",{class:"p",id:"away"},el("h2",{},"Away or late"),missed.length?missed.map(d=>el("div",{class:"it f"},el("span",{class:"grow"},longDay(d.day)),el("span",{class:"tag "+(d.status==="absent"?"b":"w")},d.status==="absent"?"Away":"Late"))):none(days.length?"Never away or late this year.":"No registers have been taken yet.")),
     teams.map(t=>panel(t.name,t.practice?el("p",{class:"soft"},t.practice):null,t.team_events.filter(x=>x.day>=addDays(today(),-14)).sort((a,b)=>a.day.localeCompare(b.day)).map(x=>line(x.kind==="match"?"Match"+(x.note?": "+x.note:""):"Practice"+(x.note?": "+x.note:""),longDay(x.day),x.result?el("span",{class:"tag g"},x.result):null))))));
  }catch(e){if(!late())tryAgain("Problem",e,PAGE.family)}};
 
 /* ---------- Leaving ---------- */
-out.addEventListener("click",async()=>{if(!leaveOk())return;drop();run++;await db.auth.signOut({scope:"local"});sessionStorage.clear();location.reload()});
+out.addEventListener("click",async()=>{if(!leaveOk())return;drop();run++;await db.auth.signOut({scope:"local"});sessionStorage.clear();history.replaceState(null,"",location.pathname);location.reload()});
 addEventListener("beforeunload",e=>{if(changed().length)e.preventDefault()});
 /* When the sign-in ends by itself. What was being filled in is kept for the same person */
 db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&user)setTimeout(()=>{user=null;run++;out.hidden=true;note();signIn()},0)});
