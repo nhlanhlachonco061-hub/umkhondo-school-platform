@@ -2,7 +2,7 @@
 /* The pages for each role that are not in app.js. Loaded after app.js, whose small tools it uses. */
 
 /* ---------- Tools for these pages ---------- */
-const HINT={pretend:"This part is switched off in the pretend school.",bad_code:"This code does not work. It may be used already or too old. Ask for a new one."};
+const HINT={pretend:"This part is switched off in the pretend school.",bad_code:"This code does not work. It may be used already or too old. Ask for a new one.",reset_elsewhere:"You cannot reset this account. It belongs to a principal, a district official or someone who is also at another school. Ask Umkhondo admin."};
 const dbErr=e=>HINT[e.hint]||(e.code==="42501"?"You may no longer have access to this.":e.code==="23505"?"This one is there already.":problem(e));
 /* A page: fetch, then draw. fn gets a check for "the person has moved on" */
 const pageOf=(title,fn)=>async function again(){const me=++run,late=()=>me!==run;try{await fn(late,again)}catch(e){if(!late())tryAgain(title,e,again)}};
@@ -31,8 +31,9 @@ const theSchool=()=>{const a=mySchools();if(!a.some(s=>s[0]===SC.id))SC.id=a[0][
 const schoolRow=again=>mySchools().length>1?el("div",{class:"row mb tools"},pickOne("School",SC,"id",mySchools(),again)):null;
 /* Shows a new code once. It cannot be shown again, because only a fingerprint is kept */
 const codeBox=el("div",{class:"note",role:"status"});
-const makeCode=(label,args,who)=>{const b=el("button",{class:"btn s",type:"button",onclick:async()=>{b.disabled=true;const{data,error}=await db.rpc("make_code",args);b.disabled=false;if(error)return toast(dbErr(error));
- codeBox.replaceChildren(el("b",{},"Code for "+who),el("p",{class:"key mt"},data),el("p",{class:"small mt"},"Write it down or send it to that person only. It works once, for 14 days, and is not shown again. They open the sign-in page and choose “I have a code”."));
+const resetCode=(id,n)=>makeCode("Reset password",{p_user:id},n,"make_reset_code",`${n} can choose a new password with this code. Check that you are giving it to the right person. It works once, for 24 hours, and is not shown again. They open the sign-in page and choose “I have a reset code”.`);
+const makeCode=(label,args,who,fn="make_code",how="Write it down or send it to that person only. It works once, for 14 days, and is not shown again. They open the sign-in page and choose “I have a code”.")=>{const b=el("button",{class:"btn s",type:"button",onclick:async()=>{b.disabled=true;const{data,error}=await db.rpc(fn,args);b.disabled=false;if(error)return toast(dbErr(error));
+ codeBox.replaceChildren(el("b",{},"Code for "+who),el("p",{class:"key mt"},data),el("p",{class:"small mt"},how));
  root.querySelector("h1").closest(".hd").after(codeBox);codeBox.scrollIntoView({block:"center"})}},label);return b};
 
 /* ---------- Principal ---------- */
@@ -46,7 +47,7 @@ PAGE.school=pageOf("My school",async(late,again)=>{const[id,name]=theSchool(),[a
 
 const Q={q:""};
 PAGE.learners=pageOf("Learners",async(late,again)=>{const[id,name]=theSchool(),q=Q.q.replace(/[^\p{L}\p{N} '\-]/gu,"").trim();
- let r=db.from("learners").select("id,first_name,last_name,admission_no,user_id,enrolments(class_id,left_on),guardians(user_id)",{count:"exact"}).eq("school_id",id).order("last_name").order("first_name").limit(100);
+ let r=db.from("learners").select("id,first_name,last_name,admission_no,user_id,enrolments(class_id,left_on),guardians(user_id,profiles(full_name))",{count:"exact"}).eq("school_id",id).order("last_name").order("first_name").limit(100);
  for(const w of q.split(/\s+/).filter(Boolean).slice(0,3))r=r.or(`first_name.ilike."%${w}%",last_name.ilike."%${w}%",admission_no.ilike."${w}%"`);
  const res=await r;if(late())return;const ls=ok(res),mine=classes.filter(c=>c.school_id===id),opts=mine.map(c=>[c.id,"Grade "+c.name]);
  show("Learners",tabs(),head("Learners",`${name}. ${res.count} ${q?"found":"in total"}${res.count>100?", first 100 shown":""}`),schoolRow(again),
@@ -56,7 +57,7 @@ PAGE.learners=pageOf("Learners",async(late,again)=>{const[id,name]=theSchool(),q
     return line(full(l),`Number ${l.admission_no}. ${l.guardians.length?l.guardians.length+(l.guardians.length>1?" parents":" parent")+" linked":"No parent linked"}${l.user_id?". Has own account":""}`,
      el("select",{class:"in fit","aria-label":"Class of "+full(l),onchange:async e=>{const to=e.target.value||null,t=e.target;if(!confirm(to?`Move ${full(l)} to ${t.selectedOptions[0].text}?`:`Has ${full(l)} left the school? Their old marks and registers are kept.`)){t.value=old?"old":now;return}
        t.disabled=true;const{error}=await db.rpc("move_learner",{p_learner:l.id,p_class:to});toast(error?dbErr(error):"Saved");again()}},old?el("option",{value:"old",selected:true,disabled:true},"Class of an earlier year"):null,opts.map(([x,t])=>el("option",{value:x,selected:x===now},t)),el("option",{value:"",selected:!now},"Not in a class")),
-     makeCode("Parent code",{p_kind:"parent",p_learner:l.id},"a parent of "+full(l)),l.user_id?null:makeCode("Learner code",{p_kind:"learner",p_learner:l.id},full(l)))}):none(q?"Nobody found with that name.":"No learners yet.")))});
+     makeCode("Parent code",{p_kind:"parent",p_learner:l.id},"a parent of "+full(l)),l.user_id?null:makeCode("Learner code",{p_kind:"learner",p_learner:l.id},full(l)),l.user_id||l.guardians.length?el("details",{class:"wide"},el("summary",{class:"small"},"Forgotten password"),l.user_id?line(full(l),"Learner",resetCode(l.user_id,full(l))):null,l.guardians.map(g=>{const n=g.profiles?.full_name||"Parent";return line(n,"Parent",g.user_id===user.id?el("span",{class:"tag"},"You"):resetCode(g.user_id,n))})):null)}):none(q?"Nobody found with that name.":"No learners yet.")))});
 
 PAGE.classes=pageOf("Classes",async(late,again)=>{const[id,name]=theSchool(),year=+today().slice(0,4),[c,m]=await Promise.all([db.from("classes").select("id,name,grade,year,class_teachers(user_id,subject,is_class_teacher),enrolments(count)").eq("school_id",id).is("enrolments.left_on",null).gte("year",year-1).order("year",{ascending:false}).order("grade").order("name"),
   db.from("memberships").select("user_id,active,profiles(full_name)").eq("school_id",id).eq("role","teacher")]);
@@ -73,7 +74,7 @@ const ROLE_NAME={principal:"Principal",teacher:"Teacher",coach:"Coach",adviser:"
 PAGE.staff=pageOf("Staff",async(late,again)=>{const[id,name]=theSchool(),r=await db.from("memberships").select("user_id,role,active,profiles(full_name)").eq("school_id",id);if(late())return;const ms=ok(r).sort((a,b)=>b.active-a.active||(a.profiles?.full_name||"").localeCompare(b.profiles?.full_name||""));
  show("Staff",tabs(),head("Staff",name),schoolRow(again),panel("Invite someone",el("p",{class:"soft"},"Make a code and give it to that person. They use it once to join your school."),el("div",{class:"row mt"},Object.entries(ROLE_NAME).map(([k,t])=>makeCode(t+" code",{p_kind:k,p_school:id},"a "+t.toLowerCase())))),
   panel("People",ms.map(m=>{const n=m.profiles?.full_name||(m.user_id===user.id?"You":"No name"),sw=a=>()=>db.rpc("set_staff",{p_school:id,p_user:m.user_id,p_role:m.role,p_active:a});
-   return line(n,ROLE_NAME[m.role]+(m.active?"":". Switched off"),m.user_id===user.id?el("span",{class:"tag"},"You"):m.active?act("Switch off",sw(false),"Switched off",again,`Stop ${n} from opening the school's information as ${ROLE_NAME[m.role].toLowerCase()}?`):act("Switch on",sw(true),"Switched on",again))})))});
+   return line(n,ROLE_NAME[m.role]+(m.active?"":". Switched off"),m.user_id===user.id||m.role==="principal"?null:resetCode(m.user_id,n),m.user_id===user.id?el("span",{class:"tag"},"You"):m.active?act("Switch off",sw(false),"Switched off",again,`Stop ${n} from opening the school's information as ${ROLE_NAME[m.role].toLowerCase()}?`):act("Switch on",sw(true),"Switched on",again))})))});
 
 /* ---------- Timetable: the principal fills it in, everyone else reads it ---------- */
 const TT={cls:""},WD=["Mon","Tue","Wed","Thu","Fri"];
@@ -167,12 +168,13 @@ PAGE.district=pageOf("My district",async(late,again)=>{const[a,b]=await Promise.
   done.length?panel("Finished",done.reverse().slice(0,20).map(x=>line(`${nm(x.school_id)}: ${x.title}`,`${longDay(x.done_on)}${x.outcome?". "+x.outcome:""}`))):null)});
 
 /* ---------- Umkhondo admin ---------- */
-PAGE.admin=pageOf("Schools",async(late,again)=>{const[a,b]=await Promise.all([db.rpc("admin_summary"),db.rpc("my_districts")]);if(late())return;const ss=ok(a),ds=ok(b);
+PAGE.admin=pageOf("Schools",async(late,again)=>{const[a,b,p]=await Promise.all([db.rpc("admin_summary"),db.rpc("my_districts"),db.rpc("admin_people")]);if(late())return;const ss=ok(a),ds=ok(b),ps=ok(p);
  show("Schools",tabs(),head("Umkhondo admin","Schools on the platform. Learners' information is not shown here."),
   el("div",{class:"stats"},box(String(ss.filter(s=>s.active).length),"Schools switched on"),box(String(ss.reduce((n,s)=>n+s.learners,0)),"Learners"),box(String(ss.reduce((n,s)=>n+s.staff,0)),"Staff accounts"),box(String(ds.length),"Districts")),
   panel("Schools",ss.length?ss.map(s=>line(s.name,`${s.district??"No district"}. ${s.learners} learners, ${s.staff} staff${s.principals?"":". No principal yet"}`,el("span",{class:"tag "+(s.active?"g":"b")},s.active?"On":"Off"),makeCode("Principal code",{p_kind:"principal",p_school:s.id},"the principal of "+s.name),
    act(s.active?"Switch off":"Switch on",()=>db.rpc("set_school_active",{p_school:s.id,p_active:!s.active}),s.active?"Switched off":"Switched on",again,s.active?`Switch off ${s.name}? Nobody at the school can open its information until you switch it on again.`:""))):none("No schools yet.")),
   ds.length?adder("Add a school",f=>db.rpc("add_school",{p_name:v(f,"name"),p_district:v(f,"d")}),again,field("School name",{name:"name",maxlength:120,...TX}),pick("District","d",ds.map(d=>[d.id,d.name]))):null,
+  ps.length?panel("Principals and officials",ps.map(x=>{const n=x.name||"No name";return line(n,x.what,x.user_id===user.id?el("span",{class:"tag"},"You"):resetCode(x.user_id,n))})):null,
   panel("Districts",ds.length?ds.map(d=>line(d.name,"",makeCode("Official code",{p_kind:"official",p_district:d.id},"an official of "+d.name))):none("Add a district first, then its schools.")),
   user.is_anonymous?null:adder("Add a district",f=>db.rpc("add_district",{p_name:v(f,"name")}),again,field("District name",{name:"name",maxlength:120,...TX})))});
 
@@ -184,6 +186,20 @@ const joinPage=()=>show("Join your school",card(el("h1",{},"Join your school"),e
   const{error}=await db.auth.signInWithPassword({email,password});if(error){signIn();toast("Your account is ready. Please sign in.");return}await start()},"Create my account",
   field("Code",{name:"code",maxlength:20,autocomplete:"off",autocapitalize:"characters",placeholder:"XXXX-XXXX-XXXX"}),field("Your name and surname",{name:"name",maxlength:100,autocomplete:"name",...TX}),field("Email",{name:"email",type:"email",autocomplete:"username"}),field("Choose a password, at least 10 characters",{name:"password",type:"password",minlength:10,maxlength:72,autocomplete:"new-password"})),
  el("p",{class:"mt"},el("button",{class:"lk",type:"button",onclick:()=>signIn()},"Back to sign in"))));
+const askTwice=()=>[field("New password, at least 10 characters",{name:"password",type:"password",minlength:10,maxlength:72,autocomplete:"new-password"}),field("The same password again",{name:"again",type:"password",maxlength:72,autocomplete:"new-password"})];
+const TWICE="The two passwords are not the same.",WEAK="Choose a longer or less common password, with at least 10 characters.";
+const resetPage=()=>show("New password",card(el("h1",{},"Choose a new password"),el("p",{class:"soft"},"Use the reset code from your school office. It works for 24 hours."),
+ form(async f=>{if(f.get("password")!==f.get("again"))return TWICE;let r,j={};
+  try{r=await fetch(CONFIG.url+"/functions/v1/reset",{method:"POST",headers:{"content-type":"application/json",apikey:CONFIG.key},body:JSON.stringify({code:v(f,"code"),password:f.get("password")})});j=await r.json()}catch{return problem({message:"network"})}
+  if(!r.ok)return{code:HINT.bad_code,password:WEAK}[j.error]||problem({});signIn();toast("Password changed. Please sign in.")},"Save new password",
+  field("Reset code",{name:"code",maxlength:20,autocomplete:"off",autocapitalize:"characters",placeholder:"XXXX-XXXX-XXXX"}),askTwice()),
+ el("p",{class:"mt"},el("button",{class:"lk",type:"button",onclick:()=>signIn()},"Back to sign in"))));
+/* Asks for the old password too, so nobody can change it on a computer that was left signed in */
+const newPassword=()=>{run++;show("Change password",roleRow(),card(el("h1",{},"Change password"),form(async f=>{if(f.get("password")!==f.get("again"))return TWICE;
+  const check=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"check"}}),a=await check.auth.signInWithPassword({email:user.email,password:f.get("old")});
+  if(a.error)return a.error.status===400?"Your current password is not right.":a.error.status===429?"Too many tries. Wait a few minutes, then try again.":problem(a.error);await check.auth.signOut({scope:"local"});
+  const{error}=await db.auth.updateUser({password:f.get("password")});if(error)return error.code==="weak_password"?WEAK:error.code==="same_password"?"That is your current password. Choose a new one.":problem(error);toast("Password changed");await start()},"Save new password",field("Current password",{name:"old",type:"password",autocomplete:"current-password"}),askTwice()),
+ el("p",{class:"mt"},el("button",{class:"lk",type:"button",onclick:()=>start()},"Back"))))};
 const useCode=()=>{run++;show("Use a code",roleRow(),card(el("h1",{},"Use a code"),el("p",{class:"soft"},"Add another school, role or child to your account."),form(async f=>{const{error}=await db.rpc("use_code",{p_code:v(f,"code")});if(error)return dbErr(error);toast("Added to your account");await start()},"Use this code",field("Code",{name:"code",maxlength:20,autocomplete:"off",placeholder:"XXXX-XXXX-XXXX"}))))};
 
 start();

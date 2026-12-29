@@ -242,7 +242,37 @@ select t.be(14,'aal1'); select t.sees('admin needs the second step','public.admi
 select t.be(8);
 select t.sees('stranger sees no '||x,'public.'||x,0) from unnest(array['districts','district_officials','platform_admins','homework','notices','timetable','absence_notes','teams','team_members','team_events','team_attendance','questions','applications','district_actions']) x;
 select t.does('stranger cannot add a school',format('select public.add_school(''X'',%L)',t.id(501)),-1);
-reset role; delete from public.schools where name='School C';
+-- Reset codes. Teacher 2 belongs to school A only. Teacher 4 is also a parent in school B.
+reset role; insert into public.guardians(learner_id,user_id) values (t.id(204),t.id(4)); insert into public.memberships(school_id,user_id,role) values (t.id(101),t.id(15),'coach'); set role authenticated;
+create temp table rc(k text, c text); grant all on rc to service_role;
+select t.be(1);
+insert into rc select 'teacher', public.make_reset_code(t.id(2)); insert into rc select 'newer', public.make_reset_code(t.id(2));
+insert into rc select 'later', public.make_reset_code(t.id(5));
+select t.does('principal cannot reset someone also at another school',format('select public.make_reset_code(%L)',t.id(4)),-1);
+select t.does('principal cannot reset an official who also coaches',format('select public.make_reset_code(%L)',t.id(15)),-1);
+select t.does('principal cannot reset another school''s principal',format('select public.make_reset_code(%L)',t.id(7)),-1);
+select t.does('principal cannot reset an admin',format('select public.make_reset_code(%L)',t.id(14)),-1);
+select t.does('principal cannot reset a stranger',format('select public.make_reset_code(%L)',t.id(8)),-1);
+select t.does('principal cannot reset themselves',format('select public.make_reset_code(%L)',t.id(1)),-1);
+select t.does('principal cannot list principals','select 1 from public.admin_people()',0);
+select t.does('principal cannot use the server''s door','select public.claim_reset(''x'')',-1);
+select t.be(1,'aal1'); select t.does('reset code needs the second step',format('select public.make_reset_code(%L)',t.id(2)),-1);
+select t.be(2); select t.does('teacher cannot reset a parent',format('select public.make_reset_code(%L)',t.id(5)),-1);
+select t.be(13); select t.does('official cannot reset a principal',format('select public.make_reset_code(%L)',t.id(1)),-1);
+select t.be(14); select t.does('admin resets a principal',format('select public.make_reset_code(%L)',t.id(1)),1); select t.does('admin cannot reset an admin',format('select public.make_reset_code(%L)',t.id(14)),-1);
+select t.sees('admin lists principals and officials','public.admin_people()',4);
+reset role; insert into public.guardians(learner_id,user_id) values (t.id(204),t.id(5));
+set role service_role;
+select t.sees('an older code stops working','rc where k=''teacher'' and public.claim_reset(c) is not null',0);
+select t.sees('the newest code gives the right person','rc where k=''newer'' and public.claim_reset(lower(c))=t.id(2)',1);
+select t.sees('it works once','rc where k=''newer'' and public.claim_reset(c) is not null',0);
+select public.release_reset((select c from rc where k='newer'));
+select t.sees('given back after a refused password','rc where k=''newer'' and public.claim_reset(c)=t.id(2)',1);
+select t.sees('code dies when the person joins another school','rc where k=''later'' and public.claim_reset(c) is not null',0);
+reset role; update private.reset_codes set used_at=null, expires_at=now()-interval '1 minute'; set role service_role;
+select t.sees('an old code stops working','rc where public.claim_reset(c) is not null',0);
+reset role; select t.sees('resets are in the history','public.audit_log where table_name=''password_reset''',6);
+delete from public.schools where name='School C';
 
 -- Visitors trying the platform
 reset role;
@@ -265,6 +295,7 @@ select t.does('visitor cannot clear trials','select private.clear_old_trials()',
 select t.sees('visitor has the admin view of own schools only','public.admin_summary()',3);
 select t.sees('visitor has the district view','public.district_summary()',3);
 select t.hint('visitor cannot invite people','select public.make_code(''teacher'',(select school_id from public.memberships limit 1))','pretend');
+select t.hint('visitor cannot make reset codes',format('select public.make_reset_code(%L)',t.id(2)),'pretend');
 select t.does('visitor adds a pretend school','select public.add_school(''Mine'',(select district_id from public.platform_admins))',1);
 select t.does('visitor cannot add a district','select public.add_district(''Mine'')',-1);
 select t.does('visitor cannot reach the trial list','select * from private.trials',-1);

@@ -18,3 +18,4 @@ summary{cursor:pointer;min-height:32px}
 summary{color:var(--blue);font-weight:600;padding:.2rem 0}details form{margin-top:.8rem}.it h2{font-size:1.15rem}
 .tt table{min-width:620px}.tt.ed table{min-width:860px}.tt td{vertical-align:top}.tt .in{padding:.3rem .45rem}
 @media(max-width:760px){.roles,.pages{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.3rem;max-width:100%}.roles button,.pages button{flex:none}}
+.it.f>.wide{flex:1 1 100%}

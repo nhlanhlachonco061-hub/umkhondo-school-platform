@@ -34,7 +34,7 @@ const signIn=()=>{const visit=el("div",{});tryIt(visit);show("Sign in",card(el("
   /* The same words for a wrong email and a wrong password, so nobody can find out who has an account */
   return error.status===400?"That email or password is not right.":problem(error)},"Sign in",
   field("Email",{name:"email",type:"email",autocomplete:"username"}),field("Password",{name:"password",type:"password",autocomplete:"current-password"})),
- el("p",{class:"soft small mt"},"Forgot your password? Ask your school office to reset it."),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),visit))};
+ el("p",{class:"soft small mt"},"Forgot your password? Ask your school office for a reset code."),el("p",{},el("button",{class:"lk",type:"button",onclick:()=>resetPage()},"I have a reset code")),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),visit))};
 
 /* Visitors: a private pretend school, with no account. The button shows only where visitors are allowed */
 const tryIt=async box=>{try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
@@ -112,7 +112,7 @@ const pages=()=>{const c=classes.length,N=["notices","Notices"],T=["timetable","
  parent:[["family",kids.length>1?"My children":"My child"],["homework","Homework"],T,N,["career","Career"]],learner:[["family","My record"],["homework","Homework"],T,N,["career","Career"]],
  coach:[["teams","My teams"],N],adviser:[["guidance","Questions"],N],district:[["district","My district"]],admin:[["admin","Schools"]]}[role]||[]};
 const go=(list,at,label,cls,open)=>el("nav",{class:cls,"aria-label":label},list.map(([p,t])=>el("button",{type:"button","aria-current":p===at?"page":null,onclick:()=>{if(p!==at&&leaveOk()){drop();open(p)}}},t)));
-const roleRow=()=>roles.length>1||!user?.is_anonymous?el("div",{class:"who"},roles.length>1?[el("span",{class:"soft"},"You are looking as"),go(roles,role,"Role","roles",openRole)]:null,user?.is_anonymous?null:el("button",{class:"lk small",type:"button",onclick:()=>{if(leaveOk()){drop();useCode()}}},"Use a code")):null;
+const roleRow=()=>roles.length>1||!user?.is_anonymous?el("div",{class:"who"},roles.length>1?[el("span",{class:"soft"},"You are looking as"),go(roles,role,"Role","roles",openRole)]:null,user?.is_anonymous?null:[["Use a code",()=>useCode()],["Change password",()=>newPassword()]].map(([t,f])=>el("button",{class:"lk small",type:"button",onclick:()=>{if(leaveOk()){drop();f()}}},t))):null;
 const tabs=()=>el("div",{},roleRow(),pages().length>1?go(pages(),page,"Pages","pages",p=>{page=p;PAGE[p]()}):null);
 /* The child a parent is looking at */
 const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"row mb tools"},pickOne("Child",F,"kid",kids.map(x=>[x.id,full(x)]),again)):null;
