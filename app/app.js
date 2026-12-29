@@ -105,16 +105,17 @@ async function openRole(r,p){const me=++run;role=r;sessionStorage.setItem("umkho
 async function myClasses(){const heads=role==="principal"?jobs.filter(j=>j.role==="principal").map(j=>j.school_id):[],cols="id,school_id,name,grade,year,schools(name)",now=+today().slice(0,4),m=new Map();
  const add=(c,s)=>{if(!c||c.year>now)return;if(!m.has(c.id))m.set(c.id,{...c,subjects:[]});const x=m.get(c.id).subjects;if(s&&!x.includes(s))x.push(s)};
  if(heads.length)for(const c of ok(await db.from("classes").select(cols+",class_teachers(subject)").in("school_id",heads))){add(c);c.class_teachers.forEach(t=>add(c,t.subject))}
- else for(const t of ok(await db.from("class_teachers").select(`subject,classes(${cols})`).eq("user_id",user.id)))add(t.classes,t.subject);
+ else for(const t of ok(await db.from("class_teachers").select(`subject,is_class_teacher,classes(${cols})`).eq("user_id",user.id))){add(t.classes,t.subject);if(t.is_class_teacher&&m.has(t.classes?.id))m.get(t.classes.id).head=true}
+ if(heads.length)for(const c of m.values())c.head=true; /* head: may write the comments on the report cards */
  /* The newest school year that has classes, so January still works before the new classes are added */
  const year=Math.max(...[...m.values()].map(c=>c.year));
  return[...m.values()].filter(c=>c.year===year).sort((x,y)=>x.grade-y.grade||x.name.localeCompare(y.name))}
 
 /* ---------- The pages of each role ---------- */
 const pages=()=>{const c=classes.length,N=["notices","Notices"],T=["timetable","Timetable"],T2=["timetable","Timetable and calendar"],g=Math.max(0,...kids.map(k=>kidClass(k)?.classes?.grade??0)),D="Dashboard";return{
- principal:[["school",D],["learners","Learners"],["classes","Classes"],["staff","Staff"],...(c?[["records","Learner records"],["register","Class register"],["marks","Mark book"],T]:[]),N],
- teacher:[["home",D],...(c?[["register","Class register"],["marks","Mark book"],["homework","Homework and quizzes"],["records","Learner records"],T]:[]),N],
- parent:[["family",D],["results","Marks"],["history","School history"],["activities","Sport and activities"],["attendance","Attendance"],["documents","Document vault"],T2,["homework","Homework and quizzes"],["books","Books and study help"],...(g>=7?[["careers","Career guide"]]:[]),["career","Career adviser"],...(g>=11?[["apply","University and TVET"]]:[]),N],
+ principal:[["school",D],["learners","Learners"],["classes","Classes"],["staff","Staff"],...(c?[["records","Learner records"],["support","Support cases"],["register","Class register"],["marks","Mark book"],["reports","Report cards"],T,["inbox","Concerns and queries"]]:[]),["notices","Notices and slips"]],
+ teacher:[["home",D],...(c?[["register","Class register"],["timetable","My timetable"],["plans","Lesson plans and coverage"],["homework","Homework and quizzes"],["marks","Mark book"],["photo","Photo to marks"],["reports","Report cards"],["export","Export for SA-SAMS"],["insights","Class insights"],["records","Learner records"],["support","Learner support (SIAS)"],["extramurals","Extramurals"],["merits","Merits and concerns"],["inbox","Inbox"]]:[]),["notices","Notices and slips"],["privacy","Privacy"]],
+ parent:[["family",D],["report","Report card"],["results","Marks"],["history","School history"],["activities","Sport and activities"],["attendance","Attendance"],["documents","Document vault"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["concerns","Concerns and queries"],["slips","Permission slips"],...(g>=7?[["careers","Career guide"]]:[]),["career","Career adviser"],...(g>=11?[["apply","University and TVET"]]:[]),N,["privacy","Privacy"]],
  learner:[["family",D],["profile","My academic profile"],["results","My marks"],["history","My school history"],["activities","Sport, badges and merits"],["attendance","My attendance"],["documents","My documents"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["goals","My goals"],...(g>=7?[["careers","Career guide"]]:[]),...(g>=12?[["cv","My CV"]]:[]),["help","Ask for help"],...(g>=11?[["apply","University and TVET"]]:[]),["career","Career adviser"],N],
  coach:[["teams",D],N],adviser:[["guidance",D],N],district:[["district",D]],admin:[["admin",D]]}[role]||[]};
 /* The child a parent is looking at */
@@ -202,7 +203,7 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k
    c&&wd>0&&wd<6?db.from("timetable").select("period,subject").eq("class_id",c).eq("weekday",wd).order("period"):off,
    c?db.from("homework").select("id,subject,title,due,kind,homework_done(learner_id)").eq("class_id",c).gte("due",today()).order("due"):off,
    db.from("notices").select("id,title,body,created_at,class_id").eq("school_id",k.school_id).order("created_at",{ascending:false}).limit(20),c?db.from("quizzes").select("id,title,questions,assessments(marks(learner_id))").eq("class_id",c):off]);
-  if(late())return;const days=ok(at),notes=ok(ab),teams=ok(te).map(x=>x.teams).filter(Boolean),plan=ok(tt).filter(x=>x.subject),due=ok(hw),work_=due.filter(x=>x.kind!=="test"&&x.kind!=="exam"&&!x.homework_done.some(d=>d.learner_id===k.id)),tests=due.filter(x=>x.kind==="test"||x.kind==="exam"),quizzes=ok(qz).filter(q=>!q.assessments?.marks.some(m=>m.learner_id===k.id)),grade=now?.classes?.grade??0,news=ok(ns).filter(x=>!x.class_id||x.class_id===c).slice(0,3),n=s=>days.filter(d=>d.status===s).length,by={};
+  const todo=role==="parent"?await familyTodo(k):null;if(late())return;const days=ok(at),notes=ok(ab),teams=ok(te).map(x=>x.teams).filter(Boolean),plan=ok(tt).filter(x=>x.subject),due=ok(hw),work_=due.filter(x=>x.kind!=="test"&&x.kind!=="exam"&&!x.homework_done.some(d=>d.learner_id===k.id)),tests=due.filter(x=>x.kind==="test"||x.kind==="exam"),quizzes=ok(qz).filter(q=>!q.assessments?.marks.some(m=>m.learner_id===k.id)),grade=now?.classes?.grade??0,news=ok(ns).filter(x=>!x.class_id||x.class_id===c).slice(0,3),n=s=>days.filter(d=>d.status===s).length,by={};
   for(const m of marks)(by[m.assessments.subject]??=[]).push(m);
   /* Each subject by how much its tests count, then the average of the subjects */
   const subs=Object.keys(by).sort().map(s=>{const w=by[s].reduce((a,m)=>a+ +m.assessments.weight,0);return[s,Math.round(by[s].reduce((a,m)=>a+m.mark*m.assessments.weight,0)/w)]}),avg=subs.length?Math.round(subs.reduce((a,x)=>a+x[1],0)/subs.length):null;
@@ -211,7 +212,7 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k
   const sport=teams.flatMap(x=>x.team_events.filter(e=>e.day===today()).map(e=>`${x.name}, ${e.kind}${e.note?": "+e.note:""}`));
   show(full(k),fam?band(full(k),full(k),sub,kidRow(PAGE.family)):band(full(k),`Hello, ${k.first_name}`,sub,kidRow(PAGE.family)),fam?null:quick(["homework","My homework"],["results","My marks"],["timetable","My week"],["activities","Sport and badges"],["help","Ask for help"]),
    el("div",{class:"stats"},tile(days.length?Math.round((days.length-n("absent"))/days.length*100)+"%":"–",`At school this year. ${n("absent")} away, ${n("late")} late`,"attendance","See the days"),tile(avg==null?"–":avg+"%","Average so far","results","See the marks"),tile(String(work_.length),"Homework still to do","homework","See the list",work_.some(x=>x.due<=addDays(today(),1))),tile(String(news.length),"Latest notices","notices","Read them")),
-   el("div",{class:"cols"},
+   todo,el("div",{class:"cols"},
     panel("Today at school",el("div",{class:"line"},ic("clipboard-check"),el("div",{},el("b",{},"Register"),el("div",{class:"soft small"},reg))),plan.map(x=>el("div",{class:"line"},el("b",{},String(x.period)),el("div",{},x.subject))),sport.map(x=>el("div",{class:"line"},ic("trophy"),el("div",{},x))),wd===0||wd===6?none("No lessons today. It is the weekend."):plan.length?null:none("No lessons are on the timetable for today.")),
     fam?absencePart(k,notes,PAGE.family):null,
     panel("Next up",[...work_.slice(0,3).map(x=>line(x.title,`${x.subject}, due ${shortDay(x.due)}`)),...quizzes.slice(0,2).map(x=>line("Quiz: "+x.title,`${x.questions.length} questions`,fam?null:el("button",{class:"btn s",type:"button",onclick:()=>nav(role,"homework")},"Open"))),...tests.slice(0,2).map(x=>line(`${KIND[x.kind]}: ${x.title}`,`${x.subject}, ${shortDay(x.due)}`))],work_.length+quizzes.length+tests.length?null:none("All done.")),
@@ -227,4 +228,4 @@ out.addEventListener("click",async()=>{if(!leaveOk())return;drop();run++;await d
 addEventListener("beforeunload",e=>{if(changed().length)e.preventDefault()});
 /* When the sign-in ends by itself. What was being filled in is kept for the same person */
 db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&user)setTimeout(()=>{user=null;run++;out.hidden=true;note();signIn()},0)});
-/* portals.js, loaded next, adds the other pages and then starts the app */
+/* The files loaded next add the other pages. The last one, teacher.js, starts the app */

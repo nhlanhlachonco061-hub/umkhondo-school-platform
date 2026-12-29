@@ -364,6 +364,47 @@ select t.sees('documents stay out of the history','public.audit_log, t.log where
 select t.sees('but the history says a document was checked','public.audit_log where table_name=''documents'' and new_row->>''checked''=''true''',1);
 delete from public.homework where id in (t.id(921),t.id(922)); delete from public.assessments where name like 'Quiz: %' and not exists (select 1 from public.marks where assessment_id=assessments.id);
 
+-- The teacher's own pages: 2 class teacher of L1, 3 English teacher, 4 teacher of another class, 5 parent, 6 learner L1, 10 other parent
+set role authenticated; select t.be(3);
+select t.does('teacher plans own subject',format('insert into public.lesson_plans(class_id,school_id,subject,term,week,topic) values (%L,%L,''English'',1,1,''Poems'')',t.id(301),t.id(101)),1);
+select t.does('not another subject',format('insert into public.lesson_plans(class_id,school_id,subject,term,week,topic) values (%L,%L,''Mathematics'',1,1,''X'')',t.id(301),t.id(101)),-1);
+select t.does('subject teacher starts support',format('insert into public.support_plans(learner_id,school_id,strengths,barrier,support,review_on) values (%L,%L,''Kind'',''Reads slowly'',''More time'',''2026-12-31'')',t.id(201),t.id(101)),1);
+select t.does('subject teacher cannot skip to the district','update public.support_plans set step=3',-1);
+select t.does('teacher sends a slip',format('insert into public.slips(class_id,school_id,title,day) values (%L,%L,''Outing'',(now() at time zone ''Africa/Johannesburg'')::date+3)',t.id(301),t.id(101)),1);
+select t.does('teacher cannot sign it',format('insert into public.slip_signs(slip_id,learner_id,signed_name) select id,%L,''Me'' from public.slips',t.id(201)),-1);
+select t.sees('subject teacher does not get marks of other subjects','(select public.class_overview(t.id(301)) j) x, jsonb_array_elements(j) l where l->''subjects'' ? ''Mathematics''',0);
+select t.sees('but gets both learners','(select public.class_overview(t.id(301)) j) x, jsonb_array_elements(j) l',2);
+select t.be(4);
+select t.sees('teacher of another class sees no overview','(select public.class_overview(t.id(301)) j) x, jsonb_array_elements(j) l',0);
+select t.sees('no plans, support, slips or teams','(select id from public.lesson_plans union all select id from public.support_plans union all select id from public.slips union all select learner_id from public.class_teams(t.id(301))) x',0);
+select t.does('and cannot start support',format('insert into public.support_plans(learner_id,school_id,strengths,barrier,support,review_on) values (%L,%L,''a'',''b'',''c'',''2026-12-31'')',t.id(201),t.id(101)),-1);
+select t.be(5);
+select t.sees('parent reads the support plan','public.support_plans',1);
+select t.does('parent cannot change it','update public.support_plans set closed=true',0);
+select t.sees('parent does not see lesson plans','public.lesson_plans',0);
+select t.does('parent signs',format('insert into public.slip_signs(slip_id,learner_id,signed_name) select id,%L,''Parent'' from public.slips',t.id(201)),1);
+select t.does('not for another child',format('insert into public.slip_signs(slip_id,learner_id,signed_name) select id,%L,''Parent'' from public.slips',t.id(202)),-1);
+select t.does('parent writes to the class teacher',format('insert into public.threads(id,learner_id,school_id,reader,topic) values (%L,%L,%L,''teacher'',''Maths'')',t.id(931),t.id(201),t.id(101)),1);
+select t.does('with a message',format('insert into public.thread_messages(thread_id,from_school,body) values (%L,false,''Hello'')',t.id(931)),1);
+select t.does('parent cannot answer as the school',format('insert into public.thread_messages(thread_id,from_school,body) values (%L,true,''Hello'')',t.id(931)),-1);
+select t.sees('no averages for very small classes','public.class_averages(t.id(301),3)',0);
+select t.be(6);
+select t.sees('learner does not see the support plan or the messages','(select id from public.support_plans union all select id from public.threads union all select id from public.thread_messages) x',0);
+select t.does('learner cannot sign the slip',format('insert into public.slip_signs(slip_id,learner_id,signed_name) select id,%L,''Me'' from public.slips',t.id(201)),-1);
+select t.be(3); select t.sees('subject teacher does not see the message','public.threads',0); select t.does('a signed slip stays','delete from public.slips',0);
+select t.be(1); select t.sees('principal does not see a message to the teacher','public.threads',0); select t.sees('principal sees the support plan','public.support_plans',1);
+select t.be(2);
+select t.sees('class teacher sees the message','public.thread_messages',1);
+select t.does('class teacher answers',format('insert into public.thread_messages(thread_id,from_school,body) values (%L,true,''Yes'')',t.id(931)),1);
+select t.does('but not as the parent',format('insert into public.thread_messages(thread_id,from_school,body) values (%L,false,''Yes'')',t.id(931)),-1);
+select t.does('class teacher refers to the school team','update public.support_plans set step=2',1);
+select t.does('class teacher cannot send to the district','update public.support_plans set step=3',-1);
+select t.does('class teacher adds progress','insert into public.support_notes(plan_id,note) select id,''Better'' from public.support_plans',1);
+select t.does('class teacher notes a concern',format('insert into public.awards(learner_id,school_id,kind,title,grade) values (%L,%L,''concern'',''Late'',9)',t.id(201),t.id(101)),1);
+select t.be(10); select t.sees('other parent sees nothing of this','(select id from public.support_plans union all select id from public.threads union all select id from public.slips union all select slip_id from public.slip_signs) x',0);
+select t.be(7); select t.sees('another school sees nothing of this','(select id from public.support_plans union all select id from public.threads union all select id from public.slips union all select id from public.lesson_plans) x',0);
+reset role;
+
 -- Visitors trying the platform
 reset role;
 insert into auth.users(id,is_anonymous) values (t.id(21),true),(t.id(22),true);
@@ -381,6 +422,8 @@ select t.sees('visitor has a district of three schools','public.schools',3);
 select t.sees('visitor sees the 16 learners of their own school','public.learners',16);
 select t.does('visitor saves a mark','update public.marks set mark=99 where learner_id in (select learner_id from public.guardians) and assessment_id in (select id from public.assessments where term=1 and subject=''Mathematics'')',2);
 select t.sees('visitor gets a history of 19 years','public.past_years',19);
+select t.sees('visitor gets lesson plans, a message and a slip','(select id from public.lesson_plans union all select id from public.threads union all select id from public.slips) x',22);
+select t.sees('visitor gets class averages','(select id from public.classes where name=''9B'') c, public.class_averages(c.id,2)',7);
 select t.sees('visitor gets two quizzes','public.quizzes',2);
 select t.sees('visitor hands in a quiz','(select public.hand_in_quiz(id,array[1,0,2]) r from public.quizzes where title=''Calculus basics'') x where r->>''right''=''3''',1);
 select t.does('visitor adds a pretend document','insert into public.documents(learner_id,school_id,name) select learner_id,(select school_id from public.memberships limit 1),''Parent or guardian''''s ID'' from public.guardians',1);
