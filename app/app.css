@@ -36,3 +36,13 @@ summary{color:var(--blue);font-weight:600;padding:.2rem 0}details form{margin-to
 @media(max-width:760px){.reg .pic{display:none}.quick{grid-template-columns:repeat(3,1fr)}#back span{display:none}.where{overflow:hidden}.kids .pic{display:none}.kids>button{padding:.2rem .9rem}}
 .cols{columns:3 330px;column-gap:1.1rem}.cols>.p{break-inside:avoid;margin:0 0 1.1rem}
 @media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{padding:1rem}.stats>.stat:last-child:nth-child(odd){grid-column:1/-1}.brow{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto}}
+/* ---------- Learner pages ---------- */
+.sub{border-top:1px solid var(--line)}.sub:first-child{border-top:0}.sub>summary{list-style:none;color:inherit;font-weight:400;padding:.15rem 0}.sub>summary::-webkit-details-marker{display:none}.sub>summary .brow:hover{background:var(--tint)}.sub table{margin:.2rem 0 .8rem}
+.mon .no{background:#f3f5f9;color:var(--soft)}.mon .gap{background:none}.mon .now{outline:2px solid var(--ink)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:.4rem}fieldset+fieldset{margin-top:1rem}.g{display:grid;gap:.4rem}
+.it>input[type=checkbox]{width:22px;height:22px}
+.docimg{display:block;max-width:100%;max-height:70vh;margin:auto}.sample{border:2px solid var(--line);border-radius:12px;padding:2rem;text-align:center}
+.it svg.i,.p>.row>svg.i{color:var(--pd);flex:none}
+@media(max-width:760px){.mon span{min-height:30px}}
+@media print{.tabs,.sim{display:none}.rc{box-shadow:none!important}}
+.mon h3 span{display:inline;background:none;min-height:0}

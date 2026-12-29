@@ -26,14 +26,16 @@ const tile=(v,label,to,hint,hot)=>{const inside=[el("b",{},v),el("span",{},label
 const quick=(...items)=>{const on=items.filter(([p])=>pages().some(x=>x[0]===p));return on.length?el("div",{class:"quick"},on.map(([p,t])=>el("button",{type:"button",onclick:()=>nav(role,p)},ic(ICON[p]),t))):null};
 const jump=id=>()=>document.getElementById(id)?.scrollIntoView({block:"start"});
 /* A bar from 0 to 100. The width is set by script because the page allows no inline styles */
-const bar=(label,v,low)=>{const i=el("i",{class:v!=null&&v<low?"o":""});i.style.width=Math.max(0,Math.min(100,v??0))+"%";return el("div",{class:"brow"},el("span",{},label),el("span",{class:"trk"},i),el("b",{},pct(v)))};
+const bar=(label,v,low,goal)=>{const i=el("i",{class:v!=null&&v<low?"o":""});i.style.width=Math.max(0,Math.min(100,v??0))+"%";const mark=goal?el("u",{title:`Goal ${goal}%`}):null;if(mark)mark.style.left=goal+"%";return el("div",{class:"brow"},el("span",{},label),el("span",{class:"trk"},i,mark),el("b",{},pct(v)))};
 const strip=k=>el("div",{class:"strip"},art(k,"at-"+k));
 const person=(name,main,sub,...right)=>{const l=line(main,sub,...right);l.prepend(pic(name));return l};
 const checkIn=h=>panel("Learners to check in with",h.learners.length?[h.learners.map(l=>person(l.name,l.name,[`Grade ${l.class}`,l.attendance!=null&&l.attendance<85?`at school ${l.attendance}% of the last 30 days`:"",l.average!=null&&l.average<50?`average ${l.average}%`:""].filter(Boolean).join(", "))),h.count>h.learners.length?el("p",{class:"soft small mt"},`The ${h.learners.length} who may need it most, of ${h.count}.`):null]:none("Nobody stands out right now."));
 
 /* ---------- Header ---------- */
-const ICON={school:"layout-dashboard",home:"layout-dashboard",family:"layout-dashboard",teams:"layout-dashboard",guidance:"layout-dashboard",district:"layout-dashboard",admin:"layout-dashboard",learners:"users",classes:"school",staff:"id-card",register:"clipboard-check",marks:"notebook-pen",homework:"book-open",timetable:"calendar-days",notices:"megaphone",career:"compass"};
-const GROUP={learners:"People",classes:"People",staff:"People",register:"Teaching",marks:"Teaching",homework:"Teaching",timetable:"Teaching",notices:"News",career:"After school"};
+const ICON={school:"layout-dashboard",home:"layout-dashboard",family:"layout-dashboard",teams:"layout-dashboard",guidance:"layout-dashboard",district:"layout-dashboard",admin:"layout-dashboard",learners:"users",classes:"school",staff:"id-card",register:"clipboard-check",marks:"notebook-pen",homework:"list-checks",timetable:"calendar-days",notices:"megaphone",career:"message-circle",profile:"user",results:"chart-column",history:"history",activities:"trophy",attendance:"calendar-check",documents:"folder-lock",books:"book-open",goals:"target",careers:"compass",cv:"id-card",help:"heart-handshake",apply:"graduation-cap",records:"folder-lock"};
+const FAM={homework:"Learning",timetable:"Learning",books:"Learning",goals:"Learning",careers:"My future",cv:"My future",help:"My future",apply:"My future",career:"My future",notices:"News"},FAMP=new Set(["profile","results","history","activities","attendance","documents"]);
+const groupOf=p=>role!=="learner"&&role!=="parent"?GROUP[p]||"Start":FAMP.has(p)?role==="learner"?"About me":"My child":role==="parent"&&FAM[p]==="My future"?"After school":FAM[p]||"Start";
+const GROUP={records:"People",learners:"People",classes:"People",staff:"People",register:"Teaching",marks:"Teaching",homework:"Teaching",timetable:"Teaching",notices:"News",career:"After school"};
 const link=(r,p,at,...kids)=>el("a",{href:`#${r}-${p}`,"aria-current":at?"page":null,onclick:e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();menuBox.close();nav(r,p)}},...kids);
 const menuBox=$("#menu");
 /* Drawn again with every page, from the roles and pages this person has */
@@ -42,7 +44,7 @@ function drawTop(){const on=user&&roles.length;$("#top").hidden=!user;$("#menuop
  $("#where").replaceChildren(...(on?[el("b",{},roles.find(x=>x[0]===role)?.[1]||""),el("span",{},pages().find(x=>x[0]===page)?.[1]||"")]:[]));
  const row=$("#roles");row.replaceChildren(...(on&&roles.length>1?roles.map(([r,t])=>{const a=link(r,"",r===role,t);a.href=`#${r}-home`;a.dataset.r=r;return a}):[]));
  const now=row.querySelector("[aria-current]");if(now)row.parentNode.scrollLeft=now.offsetLeft-70}
-const openMenu=()=>{const groups={};for(const x of pages())(groups[GROUP[x[0]]||"Start"]??=[]).push(x);const name=myName(),items=[];
+const openMenu=()=>{const groups={};for(const x of pages())(groups[groupOf(x[0])]??=[]).push(x);const name=myName(),items=[];
  const doit=(icon,t,f)=>el("button",{class:"mi",type:"button",onclick:()=>{menuBox.close();f()}},ic(icon),t),side=f=>()=>{if(leaveOk()){drop();f()}};
  const find=el("input",{class:"in",type:"search",placeholder:"Find a page","aria-label":"Find a page",oninput:e=>{const q=e.target.value.trim().toLowerCase();for(const[a,t]of items)a.hidden=!t.toLowerCase().includes(q);menuBox.querySelectorAll("[data-g]").forEach(g=>g.hidden=![...g.querySelectorAll("a")].some(a=>!a.hidden))}});
  menuBox.replaceChildren(el("div",{class:"row bt"},el("div",{class:"row"},pic(name||"?"),el("div",{},el("b",{},name||"Signed in"),el("br"),el("span",{class:"small soft"},roles.find(x=>x[0]===role)?.[1]))),el("button",{class:"btn s",type:"button",onclick:()=>menuBox.close()},"Close")),
