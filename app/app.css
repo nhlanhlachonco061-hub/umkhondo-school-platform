@@ -13,3 +13,8 @@ main:focus{outline:none}[hidden]{display:none!important}
 .pages{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1.2rem}.pages button{border:0;border-radius:999px;background:var(--tint);min-height:44px;padding:.3rem 1.1rem;font-weight:600}.pages button[aria-current]{background:var(--blue);color:#fff}
 summary{cursor:pointer;min-height:32px}
 .visit{margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid #dcdcdc}.visit h2{margin-bottom:.3rem}.visit .alt{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+.who{display:flex;gap:.5rem .8rem;align-items:center;flex-wrap:wrap;margin-bottom:.9rem}.roles{display:flex;gap:.35rem;flex-wrap:wrap}.roles button{border:1.5px solid var(--line);border-radius:8px;background:#fff;min-height:40px;padding:.2rem .7rem;font-size:.95rem}.roles button[aria-current]{background:var(--am);border-color:var(--am);font-weight:700}
+.fit{width:auto!important}.pre{white-space:pre-line;overflow-wrap:anywhere}.told{color:var(--ord);font-weight:600}
+summary{color:var(--blue);font-weight:600;padding:.2rem 0}details form{margin-top:.8rem}.it h2{font-size:1.15rem}
+.tt table{min-width:620px}.tt.ed table{min-width:860px}.tt td{vertical-align:top}.tt .in{padding:.3rem .45rem}
+@media(max-width:760px){.roles,.pages{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.3rem;max-width:100%}.roles button,.pages button{flex:none}}
