@@ -5,7 +5,7 @@
 /* ---------- Tools ---------- */
 const sheetBox=el("dialog",{"aria-label":"Details"});document.body.append(sheetBox);
 sheetBox.addEventListener("click",e=>{if(e.target===sheetBox)sheetBox.close()});
-const sheet=(title,...kids)=>{sheetBox.replaceChildren(el("div",{class:"row bt mb"},el("h2",{},title),el("button",{class:"btn s",type:"button",onclick:()=>sheetBox.close()},"Close")),...kids);sheetBox.showModal()};
+const sheet=(title,...kids)=>{sheetBox.replaceChildren(el("div",{class:"row bt mb"},el("h2",{},title),el("button",{class:"btn s",type:"button",onclick:()=>sheetBox.close()},"Close")),...kids.flat(9).filter(k=>k!=null&&k!==false));sheetBox.showModal()};
 const tag=(t,c="")=>el("span",{class:"tag "+c},t),R1=Math.round,num=(n,one)=>`${n} ${one}${n===1?"":"s"}`;
 const segs=(label,opts,now,set)=>el("div",{class:"seg",role:"group","aria-label":label},opts.map(([v,t])=>el("button",{type:"button","aria-pressed":String(v===now),onclick:()=>set(v)},t)));
 const gradeOf=k=>kidClass(k)?.classes?.grade??0,isFam=()=>role==="parent"||role==="learner";

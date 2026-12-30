@@ -67,6 +67,8 @@ const note=()=>{$("#test").hidden=!CONFIG.test;const[b,s]=user?.is_anonymous?["P
 const ROLE_TITLE={principal:"Principal",teacher:"Teacher",parent:"Parent",learner:"Learner",coach:"Coach",adviser:"Career Adviser",district:"District Official",admin:"Umkhondo Admin"};
 let jobs=[],classes=[],family=[],kids=[],roles=[],role="",page="",ready="",fullName="";
 const tryAgain=(title,e,again)=>show(title,card(el("h1",{},"We could not open this page"),el("p",{class:"err",role:"alert"},problem(e)),el("p",{class:"mt"},el("button",{class:"btn m",type:"button",onclick:again},"Try again"))));
+/* The jobs of a district official */
+let offJobs=[];
 async function start(){const me=++run,late=()=>me!==run;
  try{const{data:{session}}=await db.auth.getSession();if(late())return;
   out.hidden=!session;if(!session){user=null;note();return signIn()}
@@ -76,8 +78,8 @@ async function start(){const me=++run,late=()=>me!==run;
    ok({error})}
   if(work.uid!==user.id)work={uid:user.id,key:"",was:{},now:{}};
   const mine=t=>db.from(t).select("user_id").eq("user_id",user.id);
-  const[me_,j,g,own,off,adm]=await Promise.all([db.from("profiles").select("full_name").eq("id",user.id).maybeSingle(),db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true),db.from("guardians").select("learner_id").eq("user_id",user.id),db.from("learners").select("id").eq("user_id",user.id),mine("district_officials").eq("active",true),mine("platform_admins")]);
-  if(late())return;fullName=ok(me_)?.full_name||"";ready="";jobs=ok(j);const wards=ok(g).map(x=>x.learner_id),self=ok(own).map(x=>x.id),ids=[...new Set([...wards,...self])],staff=jobs.length||ok(off).length||ok(adm).length;
+  const[me_,j,g,own,off,adm]=await Promise.all([db.from("profiles").select("full_name").eq("id",user.id).maybeSingle(),db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true),db.from("guardians").select("learner_id").eq("user_id",user.id),db.from("learners").select("id").eq("user_id",user.id),db.from("district_officials").select("district_id,job,circuit,subject").eq("user_id",user.id).eq("active",true),mine("platform_admins")]);
+  if(late())return;offJobs=ok(off);fullName=ok(me_)?.full_name||"";ready="";jobs=ok(j);const wards=ok(g).map(x=>x.learner_id),self=ok(own).map(x=>x.id),ids=[...new Set([...wards,...self])],staff=jobs.length||ok(off).length||ok(adm).length;
   if(staff&&ok(await db.rpc("second_step_on"))){
    const level=ok(await db.auth.mfa.getAuthenticatorAssuranceLevel());
    if(level.currentLevel!=="aal2"){const f=ok(await db.auth.mfa.listFactors());if(late())return;
@@ -117,7 +119,7 @@ const pages=()=>{const c=classes.length,N=["notices","Notices"],T=["timetable","
  teacher:[["home",D],...(c?[["register","Class register"],["timetable","My timetable"],["plans","Lesson plans and coverage"],["homework","Homework and quizzes"],["marks","Mark book"],["photo","Photo to marks"],["reports","Report cards"],["export","Export for SA-SAMS"],["insights","Class insights"],["records","Learner records"],["support","Learner support (SIAS)"],["extramurals","Extramurals"],["merits","Merits and concerns"],["inbox","Inbox"]]:[]),["notices","Notices and slips"],["privacy","Privacy"]],
  parent:[["family",D],["report","Report card"],["results","Marks"],["history","School history"],["activities","Sport and activities"],["attendance","Attendance"],["documents","Document vault"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["concerns","Concerns and queries"],["slips","Permission slips"],["nextyear","Re-enrol or apply"],["account","Fees"],...(g>=7?[["careers","Career guide"]]:[]),["career","Career adviser"],...(g>=11?[["apply","University and TVET"]]:[]),N,["privacy","Privacy"]],
  learner:[["family",D],["profile","My academic profile"],["results","My marks"],["history","My school history"],["activities","Sport, badges and merits"],["attendance","My attendance"],["documents","My documents"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["goals","My goals"],...(g>=7?[["careers","Career guide"]]:[]),...(g>=12?[["cv","My CV"]]:[]),["help","Ask for help"],...(g>=11?[["apply","University and TVET"]]:[]),["career","Career adviser"],N],
- coach:[["teams",D],N],adviser:[["guidance",D],N],district:[["district",D],["circulars","Circulars and questions"]],admin:[["admin",D]]}[role]||[]};
+ coach:[["teams",D],N],adviser:[["guidance",D],N],district:role==="district"?districtPages():[],admin:[["admin",D]]}[role]||[]};
 /* The child a parent is looking at */
 const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"kids",role:"group","aria-label":"Child"},kids.map(x=>el("button",{type:"button","aria-pressed":String(x.id===F.kid),onclick:()=>{F.kid=x.id;again()}},pic(full(x)),x.first_name))):null;
 
@@ -228,4 +230,4 @@ out.addEventListener("click",async()=>{if(!leaveOk())return;drop();run++;await d
 addEventListener("beforeunload",e=>{if(changed().length)e.preventDefault()});
 /* When the sign-in ends by itself. What was being filled in is kept for the same person */
 db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&user)setTimeout(()=>{user=null;run++;out.hidden=true;note();signIn()},0)});
-/* The files loaded next add the other pages. The last one, principal.js, starts the app */
+/* The files loaded next add the other pages. The last one, district.js, starts the app */

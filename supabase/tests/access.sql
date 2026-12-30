@@ -460,6 +460,55 @@ select t.be(5); select t.does('parent cannot answer once it is closed','update p
 select t.does('nor withdraw after the offer','delete from public.admissions',0);
 reset role;
 
+-- The district's own pages: 13 director of D1 (school A), 24 a new official of D1, 15 director of D2
+insert into auth.users select t.id(24), jsonb_build_object('full_name','Person 24');
+insert into public.district_officials(district_id,user_id) values (t.id(501),t.id(24));
+set role authenticated; select t.be(24);
+select t.sees('a new official sees no school yet','public.district_summary()',0); select t.sees('nor any facts, people or circulars','(select school_id from public.district_facts() union all select user_id from public.district_people() union all select id from public.circulars) x',0);
+select t.does('and cannot choose their own job',format('select public.set_official_job(%L,%L,''director'')',t.id(501),t.id(24)),-1);
+select t.be(13);
+select t.does('director cannot give up the job',format('select public.set_official_job(%L,%L,''infra'')',t.id(501),t.id(13)),-1);
+select t.does('director sets the facts of a school',format('select public.set_school_facts(%L,''Combined'',''North'',4,20)',t.id(101)),1);
+select t.does('not of another district',format('select public.set_school_facts(%L,''Combined'',''North'',4,20)',t.id(102)),-1);
+select t.does('director starts an intervention',format('insert into public.interventions(id,school_id,title,person,measure,base,now_at,goal,due) values (%L,%L,''X'',''P'',''Attendance'',80,80,90,''2027-01-01'')',t.id(951),t.id(101)),1);
+select t.does('not at another district''s school',format('insert into public.interventions(school_id,title,person,measure,base,now_at,goal,due) values (%L,''X'',''P'',''Attendance'',80,80,90,''2027-01-01'')',t.id(102)),-1);
+select t.does('with a step',format('insert into public.intervention_steps(intervention_id,title,due) values (%L,''Do it'',''2026-12-01'')',t.id(951)),1);
+select t.does('director plans a visit',format('insert into public.visits(school_id,person,why,day) values (%L,''P'',''Look'',''2026-12-01'')',t.id(101)),1);
+select t.does('director writes a matric result',format('insert into public.matric_rates values (%L,2025,80)',t.id(101)),1);
+select t.sees('no referred names for the director','public.referred_cases()',0);
+reset role; update public.support_plans set step=3, closed=false where school_id=t.id(101); set role authenticated;
+select t.be(1); select t.does('principal ticks a step','update public.intervention_steps set done_on=''2026-11-30''',1); select t.does('but cannot change the goal','update public.interventions set now_at=99',0);
+select t.does('principal cannot fill in the visit report','update public.visits set seen=''x''',0);
+select t.does('principal adds a vacancy',format('insert into public.vacancies(school_id,subject) values (%L,''Maths'')',t.id(101)),1);
+select t.does('principal sets the services',format('select public.set_school_services(%L,''{"Water":"Good"}'')',t.id(101)),1);
+select t.does('only known words',format('select public.set_school_services(%L,''{"Water":"Wet"}'')',t.id(101)),-1);
+select t.does('principal cannot set the circuit',format('select public.set_school_facts(%L,''Combined'',''South'',4,20)',t.id(101)),-1);
+select t.does('two repairs',format('insert into public.school_log(school_id,kind,title,status) values (%L,''infra'',''Keep'',''Requested''),(%L,''infra'',''Send'',''Requested'')',t.id(101),t.id(101)),2);
+select t.does('one goes to the district','update public.school_log set handled=''District'' where title=''Send''',1);
+select t.does('principal gives no jobs',format('select public.set_official_job(%L,%L,''prov'')',t.id(501),t.id(24)),-1);
+select t.be(2); select t.sees('teacher sees none of it','(select id from public.interventions union all select id from public.visits union all select id from public.vacancies union all select school_id from public.matric_rates union all select id from public.intervention_steps) x',0);
+select t.be(7); select t.sees('another principal sees none of it','(select id from public.interventions union all select id from public.visits union all select id from public.vacancies union all select school_id from public.matric_rates union all select id from public.intervention_steps) x',0);
+select t.be(15); select t.sees('another district sees none of it','(select id from public.interventions union all select id from public.visits union all select id from public.vacancies union all select school_id from public.matric_rates union all select id from public.intervention_steps) x',0);
+select t.be(13); select t.sees('district sees only the repair that was sent','public.school_log',1);
+select t.does('and answers it','update public.school_log set status=''In progress'', reply=''Coming''',1); select t.does('but cannot hide it in the school','update public.school_log set handled=''School''',-1);
+select t.does('director makes them infrastructure official',format('select public.set_official_job(%L,%L,''infra'')',t.id(501),t.id(24)),1);
+select t.be(24); select t.sees('infrastructure: repairs and visits','(select id from public.school_log union all select id from public.visits) x',2); select t.sees('but no interventions, posts, results or questions','(select id from public.interventions union all select id from public.vacancies union all select school_id from public.matric_rates union all select id from public.circulars union all select id from public.district_questions union all select id from public.district_actions) x',0);
+select t.sees('no subjects, risk or moves either','public.district_facts() where facts ?| array[''subjects'',''risk'',''moves'',''plans'',''accounts'']',0);
+select t.does('nor start an intervention',format('insert into public.interventions(school_id,title,person,measure,base,now_at,goal,due) values (%L,''X'',''P'',''Attendance'',80,80,90,''2027-01-01'')',t.id(101)),-1);
+select t.sees('and no referred names','public.referred_cases()',0);
+select t.be(13); select t.does('director makes them circuit manager of South',format('select public.set_official_job(%L,%L,''circuit'',''South'')',t.id(501),t.id(24)),1);
+select t.be(24); select t.sees('circuit manager does not see a North school','(select id from public.district_summary() union all select id from public.interventions union all select id from public.visits union all select id from public.school_log) x',0);
+select t.does('and cannot write to the whole district',format('insert into public.circulars(district_id,kind,title) values (%L,''circular'',''All'')',t.id(501)),-1);
+select t.does('but to the own circuit',format('insert into public.circulars(district_id,kind,title,to_circuit) values (%L,''circular'',''South only'',''South'')',t.id(501)),1);
+select t.be(1); select t.sees('a North principal does not get a South circular','public.circulars where to_circuit=''South''',0);
+select t.be(13); select t.does('director makes them learner support official',format('select public.set_official_job(%L,%L,''support'')',t.id(501),t.id(24)),1);
+select t.be(24); select t.sees('support official sees the referred case','public.referred_cases()',1); select t.sees('but no learners, plans or marks directly','(select id from public.learners union all select id from public.support_plans union all select learner_id from public.marks) x',0);
+select t.does('and gives advice','select public.advise_case(id,''Try this'') from public.referred_cases()',1);
+select t.be(1); select t.sees('principal sees who opened the case','public.audit_log where table_name=''support case''',1); select t.sees('and the advice','public.support_notes where note like ''District support team:%''',1);
+select t.be(13); select t.does('nobody else gives advice',format('select public.advise_case(%L,''x'')',(select id from public.interventions limit 1)),-1);
+select t.does('intervention is judged','update public.interventions set outcome=''Worked''',1); select t.does('and then stays as it is','update public.interventions set now_at=1',0);
+reset role;
+
 -- Visitors trying the platform
 reset role;
 insert into auth.users(id,is_anonymous) values (t.id(21),true),(t.id(22),true);
@@ -478,7 +527,7 @@ select t.sees('visitor sees the 16 learners of their own school','public.learner
 select t.does('visitor saves a mark','update public.marks set mark=99 where learner_id in (select learner_id from public.guardians) and assessment_id in (select id from public.assessments where term=1 and subject=''Mathematics'')',2);
 select t.sees('visitor gets a history of 19 years','public.past_years',19);
 select t.sees('visitor gets lesson plans, a message and a slip','(select id from public.lesson_plans union all select id from public.threads union all select id from public.slips) x',23);
-select t.sees('visitor gets logs, applications and circulars','(select id from public.school_log union all select id from public.admissions union all select id from public.circulars) x',17);
+select t.sees('visitor gets logs, applications and circulars','(select id from public.school_log union all select id from public.admissions union all select id from public.circulars) x',20);
 select t.sees('visitor gets class averages','(select id from public.classes where name=''9B'') c, public.class_averages(c.id,2)',7);
 select t.sees('visitor gets two quizzes','public.quizzes',2);
 select t.sees('visitor hands in a quiz','(select public.hand_in_quiz(id,array[1,0,2]) r from public.quizzes where title=''Calculus basics'') x where r->>''right''=''3''',1);
@@ -488,6 +537,10 @@ select t.does('visitor cannot make themselves principal','update public.membersh
 select t.does('visitor cannot clear trials','select private.clear_old_trials()',-1);
 select t.sees('visitor has the admin view of own schools only','public.admin_summary()',3);
 select t.sees('visitor has the district view','public.district_summary()',3);
+select t.sees('visitor gets the new district pages','(select id from public.interventions union all select id from public.visits union all select id from public.vacancies) x',7);
+select t.does('visitor looks around as support official',format('select public.set_official_job(%L,%L,''support'')',(select district_id from public.platform_admins),auth.uid()),1);
+select t.sees('and sees the case','public.referred_cases()',1);
+select t.does('and goes back',format('select public.set_official_job(%L,%L,''director'')',(select district_id from public.platform_admins),auth.uid()),1);
 select t.hint('visitor cannot invite people','select public.make_code(''teacher'',(select school_id from public.memberships limit 1))','pretend');
 select t.hint('visitor cannot make reset codes',format('select public.make_reset_code(%L)',t.id(2)),'pretend');
 select t.does('visitor adds a pretend school','select public.add_school(''Mine'',(select district_id from public.platform_admins))',1);
@@ -504,8 +557,8 @@ update private.trials set started_at = now() - interval '2 days' where user_id =
 select private.clear_old_trials();
 select t.sees('old trial account is gone','auth.users where id=t.id(21)',0);
 select t.sees('newer trial and other schools stay','public.schools',5);
-select t.sees('only the old trial''s learners went','t.before b where (select count(*) from public.learners) = b.l + 28',1);
-select t.sees('normal accounts stay','auth.users where not is_anonymous',16);
+select t.sees('only the old trial''s learners went','t.before b where (select count(*) from public.learners) = b.l + 29',1);
+select t.sees('normal accounts stay','auth.users where not is_anonymous',17);
 insert into private.trials(school_id,user_id) select gen_random_uuid(), gen_random_uuid() from generate_series(1,299);
 insert into auth.users(id,is_anonymous) values (t.id(23),true); set role authenticated;
 select t.visit(23); select t.trial('a limit stops floods','P0001');
