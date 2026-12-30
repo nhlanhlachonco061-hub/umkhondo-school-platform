@@ -38,7 +38,7 @@ const signIn=()=>{roles=[];role=page="";const visit=el("div",{}),more=el("div",{
  el("p",{class:"soft small mt"},"Forgot your password? Ask your school office for a reset code."),el("p",{},el("button",{class:"lk",type:"button",onclick:()=>resetPage()},"I have a reset code")),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),visit),more)};
 
 /* Visitors: a private pretend school, with no account. The button shows only where visitors are allowed */
-const tryIt=async(box,more)=>{try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
+const tryIt=async(box,more)=>{if(!CONFIG.test)return;try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
  const enter=async r=>{const{error}=await db.auth.signInAnonymously();
   if(error)return error.status===429?"Many people are trying it right now. Please try again in a while.":problem(error);
   if(r)history.replaceState(history.state,"",`#${r}-`);await start()};more.append(doors(enter));
