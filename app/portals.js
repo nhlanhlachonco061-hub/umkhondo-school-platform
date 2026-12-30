@@ -2,7 +2,7 @@
 /* The pages for each role that are not in app.js. Loaded after app.js, whose small tools it uses. */
 
 /* ---------- Tools for these pages ---------- */
-const HINT={pretend:"This part is switched off in the pretend school.",bad_code:"This code does not work. It may be used already or too old. Ask for a new one.",quiz_used:"Learners have handed this in, so it cannot be removed.",reset_elsewhere:"You cannot reset this account. It belongs to a principal, a district official or someone who is also at another school. Ask Umkhondo admin.",yourself:"You cannot do this to your own account. Ask a colleague.",many_tickets:"You have many open questions already. Please wait for an answer, or write more under one of them."};
+const HINT={pretend:"This part is switched off in the pretend school.",bad_code:"This code does not work. It may be used already or too old. Ask for a new one.",quiz_used:"Learners have handed this in, so it cannot be removed.",reset_elsewhere:"You cannot reset this account. It belongs to a principal, a district official or someone who is also at another school. Ask Umkhondo admin.",yourself:"You cannot do this to your own account. Ask a colleague.",many_tickets:"You have many open questions already. Please wait for an answer, or write more under one of them.",no_adviser:"Your school has no career adviser on Umkhondo yet."};
 const dbErr=e=>HINT[e.hint]||(e.code==="42501"?"You may no longer have access to this.":e.code==="23505"?"This one is there already.":problem(e));
 /* A page: fetch, then draw. fn gets a check for "the person has moved on" */
 const pageOf=(title,fn)=>async function again(){const me=++run,late=()=>me!==run;try{await fn(late,again)}catch(e){if(!late())tryAgain(title,e,again)}};
@@ -157,13 +157,6 @@ PAGE.teams=pageOf("My teams",async(late,again)=>{const[id,name]=theSchool(),[t,p
 /* ---------- Career guidance ---------- */
 const ST={planning:"Planning",sent:"Sent",accepted:"Accepted",declined:"Declined"};
 const closes=d=>d?`Closes ${longDay(d)}`:"No closing date";
-PAGE.guidance=pageOf("Learner questions",async(late,again)=>{const[id,name]=theSchool(),[a,b]=await Promise.all([db.from("questions").select("id,question,asked_at,answer,learners(first_name,last_name)").eq("school_id",id).order("asked_at",{ascending:false}).limit(100),db.from("applications").select("id,place,course,closes_on,status,advice,learners(first_name,last_name)").eq("school_id",id).order("closes_on").limit(200)]);if(late())return;
- const qs=ok(a),as=ok(b),open=qs.filter(q=>!q.answer),done=qs.filter(q=>q.answer);
- const reply=q=>el("div",{class:"it"},el("div",{class:"per"},pic(full(q.learners)),el("b",{},full(q.learners))),el("p",{class:"pre"},q.question),q.answer?el("p",{class:"note mt pre"},q.answer):null,el("details",{class:"mt",open:!q.answer},el("summary",{},q.answer?"Change the answer":"Answer"),form(async f=>{const{data,error}=await db.from("questions").update({answer:v(f,"answer")}).eq("id",q.id).select("id");if(error||!data.length)return dbErr(error||{code:"42501"});toast("Answer sent");await again()},"Send answer",area("Your answer",{name:"answer",required:true,maxlength:2000}))));
- show("Dashboard",band(myName(),greet(),"Career adviser, "+name),schoolRow(again),el("div",{class:"stats"},box(String(open.length),"Waiting for an answer"),box(String(as.length),"Applications"),box(String(as.filter(x=>x.status==="planning"&&x.closes_on&&x.closes_on>=today()&&x.closes_on<=addDays(today(),14)).length),"Close within two weeks, not sent")),
-  panel("Waiting for an answer",open.length?open.map(reply):none("Nothing is waiting.")),
-  panel("Applications",as.length?as.map(x=>el("div",{class:"it"},el("div",{class:"row bt"},el("b",{},`${full(x.learners)}: ${x.course}`),el("span",{class:"tag"},ST[x.status])),el("p",{class:"soft small"},`${x.place}. ${closes(x.closes_on)}`),el("details",{class:"mt"},el("summary",{},x.advice?"Your advice: "+x.advice:"Give advice"),form(async f=>{const{error}=await db.rpc("save_advice",{p_application:x.id,p_advice:v(f,"advice")});if(error)return dbErr(error);toast("Saved");await again()},"Save",area("Advice",{name:"advice",maxlength:1000}))))):none("No applications yet.")),
-  done.length?panel("Answered",done.map(reply)):null)});
 
 /* ---------- Joining with a code ---------- */
 const joinPage=()=>show("Join your school",card(el("h1",{},"Join your school"),el("p",{class:"soft"},"Use the code your school gave you. If you already have an account, sign in first and choose “Use a code”."),

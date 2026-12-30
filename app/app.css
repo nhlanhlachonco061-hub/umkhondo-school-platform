@@ -24,7 +24,7 @@ summary{color:var(--blue);font-weight:600;padding:.2rem 0}details form{margin-to
 .band .kids>button{border-color:currentColor;background:none}.band .kids>button[aria-pressed=true]{border-color:#fff;background:#fff;color:var(--ink)}
 .tag{white-space:normal}
 .brow{padding-block:.35rem}.g2>#check>.p{margin:0}
-.strip .at-grad{object-position:50% 52%}
+.strip .at-grad{object-position:50% 52%}.strip .at-adviser{object-position:50% 20%}
 .line svg.i{color:var(--pd)}
 .gate{display:grid;grid-template-columns:1.15fr 1fr;gap:1.6rem;align-items:stretch;margin-bottom:2.4rem}
 .gate .card{margin:0;max-width:none;width:100%;padding:2rem}

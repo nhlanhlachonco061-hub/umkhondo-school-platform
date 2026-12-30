@@ -35,9 +35,10 @@ const nsc=subs=>{if(subs.length<7)return null;const nl=subs.filter(x=>!LO.test(x
  if(homeMark(subs)>=40&&c(30)>=6)p=c(50,nl)>=4?"b":c(40,nl)>=4?"d":c(40)>=3?"h":"x";return{p,aps:nl.map(x=>level(x[1])).sort((a,b)=>b-a).slice(0,6).reduce((a,b)=>a+b,0)}};
 const onTrack=(subs,g)=>{if(subs.length<6)return null;const n=p=>subs.filter(x=>x[1]>=p).length,of=t=>subs.find(x=>same(x[0])===t)?.[1]??0,h=homeMark(subs);return g>=10?h>=40&&n(40)>=3&&n(30)>=6:h>=50&&of("English")>=40&&(of("Mathematics")||subs.find(x=>/math/i.test(x[0]))?.[1]||0)>=40&&n(40)>=Math.min(6,subs.length-1)};
 /* Every year since Grade R: what the school typed in, and the years on Umkhondo */
-const yearsOf=async k=>{const[ms,p]=await Promise.all([marksOf(k,true),db.from("past_years").select("year,grade,school_name,attendance,subjects").eq("learner_id",k.id)]),m=new Map(),now=kidClass(k)?.classes?.year;
+const yearsOf=async k=>{const[ms,p]=await Promise.all([marksOf(k,true),db.from("past_years").select("year,grade,school_name,attendance,subjects").eq("learner_id",k.id)]);return yearsFrom(k,ms,ok(p))};
+const yearsFrom=(k,ms,past)=>{const m=new Map(),now=kidClass(k)?.classes?.year;
  for(const e of k.enrolments){const c=e.classes;if(!c)continue;const subs=bySubject(ms.filter(x=>k.enrolments.find(y=>y.class_id===x.class_id)?.classes?.year===c.year)).map(x=>x.slice(0,2));m.set(c.year,{year:c.year,grade:c.grade,school:k.schools?.name||"",att:null,subs,now:c.year===now})}
- for(const x of ok(p))if(!m.has(x.year)||!m.get(x.year).subs.length)m.set(x.year,{year:x.year,grade:x.grade,school:x.school_name,att:x.attendance,subs:Object.entries(x.subjects).map(([s,v])=>[s,Number(v)]).filter(x=>Number.isFinite(x[1])),now:x.year===now});
+ for(const x of past)if(!m.has(x.year)||!m.get(x.year).subs.length)m.set(x.year,{year:x.year,grade:x.grade,school:x.school_name,att:x.attendance,subs:Object.entries(x.subjects).map(([s,v])=>[s,Number(v)]).filter(x=>Number.isFinite(x[1])),now:x.year===now});
  return[...m.values()].sort((a,b)=>a.year-b.year)};
 /* Strength in each area: the average of the last three years that have marks */
 const areasOf=ys=>AREAS.map(a=>{const pts=ys.map(y=>{const v=mean(y.subs.filter(x=>areaOf(x[0])===a).map(x=>x[1]));return v==null?null:R1(v)}),r=pts.filter(x=>x!=null).slice(-3);return{a,pts,now:r.length?R1(mean(r)):null}});
@@ -158,10 +159,6 @@ PAGE.careers=pageOf("Career guide",async(late,again)=>{const k=theKid(),[ms,ys,p
   panel("Paths that suit "+(role==="learner"?"you":k.first_name)+" now",best.length>1?el("p",{class:"mb"},you+" strong in ",el("b",{},plain(best[0].a)),` (${best[0].now}%) and `,el("b",{},plain(best[1].a)),` (${best[1].now}%).`):none("There are few marks yet, so this list follows interests."),ps.slice(0,4).map(pathRow)),
   panel("Talk to a person",el("p",{class:"mb"},"The career adviser can answer questions about subjects, courses and money for studies."),el("button",{class:"btn m",type:"button",onclick:()=>nav(role,"career")},"Ask the career adviser")),
   panel("Every other path stays open",el("p",{class:"soft"},"This shows what each one would take."),ps.slice(4).map(pathRow)),el("p",{class:"soft small"},"The marks shown for each path are examples for planning. Always check with the college or university."))});
-
-PAGE.career=pageOf("Career adviser",async(late,again)=>{const k=theKid(),qs=ok(await db.from("questions").select("id,question,asked_at,answer").eq("learner_id",k.id).order("asked_at",{ascending:false}));if(late())return;
- show("Career adviser",mineHead("Career adviser",k,again),panel("Ask the career adviser",form(async f=>{const{error}=await db.from("questions").insert({learner_id:k.id,school_id:k.school_id,question:v(f,"q")});if(error)return dbErr(error);toast("Question sent");await again()},"Send question",area("Your question",{name:"q",required:true,maxlength:1000}))),
-  panel("Questions and answers",qs.length?qs.map(q=>el("div",{class:"it"},el("b",{class:"pre"},q.question),q.answer?el("p",{class:"msg pre"},q.answer):el("p",{class:"soft"},"Waiting for an answer"))):none("No questions yet.")))});
 
 const UN={prov:"KwaZulu-Natal",open:""};
 const needsFor=(subs,n,c)=>{if(!n)return null;const g=[];if(RANK[n.p]<RANK[c.t])g.push("a "+TYPES[c.t]);if(n.aps<c.aps)g.push(num(c.aps-n.aps,"more APS point"));for(const[s,x]of Object.entries(c.req)){const m=subs.find(y=>same(y[0])===s)?.[1];if(m==null)g.push(s);else if(m<x)g.push(`${s} at ${x}% (now ${m}%)`)}return g};
