@@ -56,7 +56,7 @@ PAGE.nextyear=pageOf("Re-enrol or apply",async(late,again)=>{const[{y,open,got},
      el("label",{class:"ck"},el("input",{type:"checkbox",required:true}),"The school may use this information to decide on the application"))):none(`The school has not opened applications for ${y} yet.`))))});
 
 /* ---------- Alerts ---------- */
-const AK=[["absent","My child is away or late","calendar-check"],["marks","New marks","chart-column"],["fees","Fees, slips and books","wallet"],["sport","Practices and matches","trophy"],["school","Notices, meetings and answers","megaphone"]];
+const AK=[["absent","My child is away or late","calendar-check"],["marks","New marks","chart-column"],["fees","Fees, slips and books","wallet"],["sport","Practices, matches and achievements","trophy"],["school","Notices, meetings and answers","megaphone"]];
 const alertsOf=async()=>{const[a,p]=await Promise.all([db.rpc("family_alerts"),db.from("alert_prefs").select("off,seen_at").maybeSingle()]),pf=ok(p)||{off:[],seen_at:null},all=ok(a).filter(x=>!pf.off.includes(x.kind)&&!RULES.alerts_off.includes(x.kind)&&(!x.learner_id||kids.some(k=>k.id===x.learner_id)));return{all,pf,fresh:all.filter(x=>!pf.seen_at||x.at>pf.seen_at)}};
 const alertLine=(x,isNew)=>{const l=line(x.title,new Date(x.at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg",weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),isNew?tag("New","w"):null,small("Open",()=>{if(x.learner_id)F.kid=x.learner_id;nav(role,x.page)}));l.prepend(ic(AK.find(k=>k[0]===x.kind)[2]));return l};
 /* What was new when the page opened stays marked while the person is on it */

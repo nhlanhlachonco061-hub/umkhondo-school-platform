@@ -127,7 +127,7 @@ const pagesOf=(role,all)=>{const c=all?1:classes.length,N=["notices","Notices"],
  teacher:[["home",D],...(c?[["register","Class register"],["timetable","My timetable"],["plans","Lesson plans and coverage"],["homework","Homework and quizzes"],["marks","Mark book"],["photo","Photo to marks"],["reports","Report cards"],["export","Export for SA-SAMS"],["insights","Class insights"],["records","Learner records"],["support","Learner support (SIAS)"],["extramurals","Extramurals"],["merits","Merits and concerns"],["inbox","Inbox"],["meetings","Parent meetings"]]:[]),["notices","Notices and slips"],["privacy","Privacy"]],
  parent:[["family",D],["report","Report card"],["results","Marks"],["history","School history"],["activities","Sport and activities"],["attendance","Attendance"],["documents","Document vault"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["concerns","Concerns and queries"],["meetings","Teacher meetings"],["slips","Permission slips"],["nextyear","Re-enrol or apply"],["account","Fees and orders"],["alerts","Alerts"],...(g>=7?[["careers","Career guide"]]:[]),["career","Career adviser"],...(g>=11?[["apply","University and TVET"]]:[]),N,["privacy","Privacy"]],
  learner:[["family",D],["profile","My academic profile"],["results","My marks"],["history","My school history"],["activities","Sport, badges and merits"],["attendance","My attendance"],["documents","My documents"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["goals","My goals"],...(g>=7?[["careers","Career guide"]]:[]),...(g>=12?[["cv","My CV"]]:[]),["help","Ask for help"],...(g>=11?[["apply","University and TVET"]]:[]),...(g>=7?[["career","Career adviser"]]:[]),N],
- coach:[["teams",D],N],adviser:[["guidance",D],["advised","Learners I advise"],N,["privacy","Privacy"]],district:role==="district"?districtPages(all):[],admin:adminPages()}[role]||[]};
+ coach:[["teams",D],["scores","Teams and results"],N],adviser:[["guidance",D],["advised","Learners I advise"],N,["privacy","Privacy"]],district:role==="district"?districtPages(all):[],admin:adminPages()}[role]||[]};
 /* The child a parent is looking at */
 const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"kids",role:"group","aria-label":"Child"},kids.map(x=>el("button",{type:"button","aria-pressed":String(x.id===F.kid),onclick:()=>{F.kid=x.id;again()}},pic(full(x)),x.first_name))):null;
 
@@ -209,7 +209,7 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k
    /* released is asked for here too: a parent who also teaches the class may see marks that are not out yet, but not on this page */
    marksOf(k),
    db.from("absence_notes").select("id,from_day,to_day,reason,created_by").eq("learner_id",k.id).gte("to_day",addDays(today(),-14)).order("from_day"),
-   db.from("team_members").select("teams(name,practice,team_events(id,kind,day,note,result))").eq("learner_id",k.id),
+   db.from("team_members").select(`teams(${TEAMQ})`).eq("learner_id",k.id),
    c&&wd>0&&wd<6?db.from("timetable").select("period,subject").eq("class_id",c).eq("weekday",wd).order("period"):off,
    c?db.from("homework").select("id,subject,title,due,kind,homework_done(learner_id)").eq("class_id",c).gte("due",today()).order("due"):off,
    db.from("notices").select("id,title,body,created_at,class_id").eq("school_id",k.school_id).order("created_at",{ascending:false}).limit(20),c?db.from("quizzes").select("id,title,questions,assessments(marks(learner_id))").eq("class_id",c):off]);
@@ -219,7 +219,7 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k
   const subs=Object.keys(by).sort().map(s=>{const w=by[s].reduce((a,m)=>a+ +m.assessments.weight,0);return[s,Math.round(by[s].reduce((a,m)=>a+m.mark*m.assessments.weight,0)/w)]}),avg=subs.length?Math.round(subs.reduce((a,x)=>a+x[1],0)/subs.length):null;
   const cls=now?.classes?.name,missed=days.filter(d=>d.status!=="present").slice(0,10),t=days.find(d=>d.day===today()),told=notes.find(x=>x.from_day<=today()&&x.to_day>=today()),fam=role==="parent",sub=`${cls?`Grade ${cls}. `:""}${k.schools?.name??""}`;
   const reg=t?{present:"At school",late:"Came late",absent:"Away"}[t.status]:told?`Not taken yet. ${fam?"You reported":"Reported"} away: ${told.reason}`:"Not taken yet";
-  const sport=teams.flatMap(x=>x.team_events.filter(e=>e.day===today()).map(e=>`${x.name}, ${e.kind}${e.note?": "+e.note:""}`));
+  const sport=sportToday(teams);
   show(full(k),fam?band(full(k),full(k),sub,kidRow(PAGE.family)):band(full(k),`Hello, ${k.first_name}`,sub,kidRow(PAGE.family)),fam?null:quick(["homework","My homework"],["results","My marks"],["timetable","My week"],["activities","Sport and badges"],["help","Ask for help"]),
    el("div",{class:"stats"},tile(days.length?Math.round((days.length-n("absent"))/days.length*100)+"%":"–",`At school this year. ${n("absent")} away, ${n("late")} late`,"attendance","See the days"),tile(avg==null?"–":avg+"%","Average so far","results","See the marks"),tile(String(work_.length),"Homework still to do","homework","See the list",work_.some(x=>x.due<=addDays(today(),1))),tile(String(news.length),"Latest notices","notices","Read them")),
    todo,el("div",{class:"cols"},
@@ -230,7 +230,7 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k
     el("section",{class:"p",id:"marks"},el("h2",{},"Marks"),subs.length?[el("div",{class:"bars"},subs.map(([s,v])=>bar(s,v,50))),el("details",{class:"mt"},el("summary",{},"Every test and assignment"),subs.map(([s])=>[el("h3",{class:"mt"},s),el("table",{},el("tbody",{},by[s].sort((a,b)=>b.assessments.term-a.assessments.term||a.assessments.name.localeCompare(b.assessments.name)).map(m=>el("tr",{},el("td",{},`Term ${m.assessments.term}: ${m.assessments.name}`),el("td",{class:"n"},el("b",{},+m.mark+"%"))))))]))]:none("No marks have been shared yet.")),
     panel("Latest notices",news.length?news.map(x=>el("div",{class:"it"},el("b",{},x.title),x.body?el("p",{class:"small pre"},x.body.length>140?x.body.slice(0,140)+"…":x.body):null)):none("No notices yet.")),
     el("section",{class:"p",id:"away"},el("h2",{},"Away or late"),missed.length?missed.map(d=>el("div",{class:"it f"},el("span",{class:"grow"},longDay(d.day)),el("span",{class:"tag "+(d.status==="absent"?"b":"w")},d.status==="absent"?"Away":"Late"))):none(days.length?"Never away or late this year.":"No registers have been taken yet.")),
-    teams.map(t=>panel(t.name,t.practice?el("p",{class:"soft"},t.practice):null,t.team_events.filter(x=>x.day>=addDays(today(),-14)).sort((a,b)=>a.day.localeCompare(b.day)).map(x=>line(x.kind==="match"?"Match"+(x.note?": "+x.note:""):"Practice"+(x.note?": "+x.note:""),longDay(x.day),x.result?el("span",{class:"tag g"},x.result):null))))));
+    teams.map(teamPanel)));
  }catch(e){if(!late())tryAgain("Problem",e,PAGE.family)}};
 
 /* ---------- Leaving ---------- */
