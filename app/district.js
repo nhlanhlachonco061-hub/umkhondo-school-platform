@@ -1,6 +1,6 @@
 "use strict";
 /* The district's own pages, and the school's half of them: repairs sent on, vacant posts, visits and interventions.
-   Loaded last. Every official has one job. The database decides what each job may see; this file only shows it. */
+   Every official has one job. The database decides what each job may see; this file only shows it. */
 
 /* ---------- Tools ---------- */
 const JOB={director:["District Director","All schools, every page"],circuit:["Circuit Manager","The schools of one circuit"],subject:["Subject Adviser","One subject in every school"],support:["Learner Support Official","Learners that schools referred"],emis:["EMIS Officer","Facts and records of the schools"],infra:["Infrastructure Official","Buildings and services"],admin:["District Administrator","Circulars, reports and deliveries"],prov:["Provincial Official","Totals and results only"],waiting:["No job yet","Nothing, until the director chooses a job"]};
@@ -8,7 +8,7 @@ const DPAGES=[["district","Dashboard"],["interventions","Interventions",["direct
  ["buildings","Buildings and services",["director","circuit","infra"]],["deliveries","Resources and deliveries",["director","circuit","admin","infra"]],["referred","Learner support",["director","support"]],["compliance","Reports from schools",["director","circuit","emis","admin"]],["circulars","Circulars and questions",["director","circuit","admin"]],["dreport","Report builder",["director","circuit","subject","support","emis","infra","admin","prov"]],["officials","Roles and access"]];
 const isJob=(...a)=>offJobs.some(o=>a.includes(o.job));
 const jobTitle=()=>offJobs.map(o=>JOB[o.job][0]+(o.circuit?`, ${o.circuit} circuit`:"")+(o.subject?`, ${o.subject}`:"")).join(" and ");
-const districtPages=()=>DPAGES.filter(p=>!p[2]||isJob(...p[2])).map(p=>[p[0],p[1]]);
+const districtPages=all=>DPAGES.filter(p=>all||!p[2]||isJob(...p[2])).map(p=>[p[0],p[1]]);
 const TYPE=["Primary","Secondary","Combined","Technical","Special"],TERMK=[1,2,3,4];
 const lastOf=o=>{const k=TERMK.filter(t=>o?.[t]!=null);return k.length?+o[k.at(-1)]:null},firstOf=o=>{const k=TERMK.filter(t=>o?.[t]!=null);return k.length?+o[k[0]]:null};
 /* Every school this official may see, with its facts */
@@ -171,5 +171,3 @@ const districtHelp=async(id,name,again)=>{const[a,b]=await Promise.all([db.from(
  vs.length?panel("School visits",vs.map(x=>line(x.why,`${longDay(x.done_on||x.day)}, ${x.person}`,x.done_on?small("Report",()=>openVisit(x,name,again)):tag("Planned","w")))):null]};
 /* When a learner leaves: the reason, so the district can count */
 const askLeave=(l,cls,again)=>ask(`Has ${full(l)} left the school?`,async f=>{const a=await db.rpc("move_learner",{p_learner:l.id,p_class:null});if(a.error)return a.error;const why=v(f,"w");return why?fail(await db.from("enrolments").update({left_why:why}).eq("learner_id",l.id).eq("class_id",cls).select("learner_id")):null},"Save","Saved. Old marks and registers are kept",again,pick("Why?","w",[["Moved to another school","Moved to another school"],["Stopped coming to school","Stopped coming to school"],["Finished school","Finished school"],["","Only out of a class for now"]]));
-
-start();

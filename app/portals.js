@@ -2,7 +2,7 @@
 /* The pages for each role that are not in app.js. Loaded after app.js, whose small tools it uses. */
 
 /* ---------- Tools for these pages ---------- */
-const HINT={pretend:"This part is switched off in the pretend school.",bad_code:"This code does not work. It may be used already or too old. Ask for a new one.",quiz_used:"Learners have handed this in, so it cannot be removed.",reset_elsewhere:"You cannot reset this account. It belongs to a principal, a district official or someone who is also at another school. Ask Umkhondo admin."};
+const HINT={pretend:"This part is switched off in the pretend school.",bad_code:"This code does not work. It may be used already or too old. Ask for a new one.",quiz_used:"Learners have handed this in, so it cannot be removed.",reset_elsewhere:"You cannot reset this account. It belongs to a principal, a district official or someone who is also at another school. Ask Umkhondo admin.",yourself:"You cannot do this to your own account. Ask a colleague.",many_tickets:"You have many open questions already. Please wait for an answer, or write more under one of them."};
 const dbErr=e=>HINT[e.hint]||(e.code==="42501"?"You may no longer have access to this.":e.code==="23505"?"This one is there already.":problem(e));
 /* A page: fetch, then draw. fn gets a check for "the person has moved on" */
 const pageOf=(title,fn)=>async function again(){const me=++run,late=()=>me!==run;try{await fn(late,again)}catch(e){if(!late())tryAgain(title,e,again)}};
@@ -38,10 +38,10 @@ const makeCode=(label,args,who,fn="make_code",how="Write it down or send it to t
 
 /* ---------- Principal ---------- */
 PAGE.school=pageOf("Dashboard",async(late,again)=>{const[id,name]=theSchool(),ids=classes.filter(c=>c.school_id===id).map(c=>c.id),[a,b,c]=await Promise.all([db.rpc("school_summary",{p_school:id}),db.from("district_actions").select("id,title,person,due,done_on,outcome").eq("school_id",id).order("due"),db.rpc("class_health",{p_classes:ids})]);
- if(late())return;const[help,todo]=await Promise.all([helpPart(again),waitingFor()]);if(late())return;const s=ok(a),acts=ok(b),h=ok(c),open=s.classes.filter(c=>c.learners&&!c.taken),n=s.classes.filter(c=>c.learners).length;
+ if(late())return;const[help,todo,umk]=await Promise.all([helpPart(again),waitingFor(),fromUmkhondo(id,again)]);if(late())return;const s=ok(a),acts=ok(b),h=ok(c),open=s.classes.filter(c=>c.learners&&!c.taken),n=s.classes.filter(c=>c.learners).length;
  show("Dashboard",band(myName(),greet(),`${name}, ${longDay(today())}`),schoolRow(again),
   el("div",{class:"stats"},tile(pct(s.attendance),"Attendance, last 30 days","register","See the registers"),tile(`${n-open.length}/${n}`,"Registers in today",jump("regs"),"See classes",open.length>0),tile(pct(h.average),"Average mark","marks","See the mark book"),tile(String(s.learners),"Learners","learners","Find a learner"),tile(String(s.notes),"Absences reported for today","register","Open the registers")),
-  help,el("div",{class:"g2"},todo,el("section",{class:"p",id:"regs"},el("h2",{},"Today's registers"),el("p",{class:"soft"},!s.classes.length?"Add your first class under Classes.":open.length?`${open.length} of ${s.classes.length} classes have no register yet today.`:"Every register is in."),
+  help,umk,el("div",{class:"g2"},todo,el("section",{class:"p",id:"regs"},el("h2",{},"Today's registers"),el("p",{class:"soft"},!s.classes.length?"Add your first class under Classes.":open.length?`${open.length} of ${s.classes.length} classes have no register yet today.`:"Every register is in."),
     s.classes.map(c=>line("Grade "+c.name,`${c.learners} learners. Attendance over 30 days: ${pct(c.attendance)}`,el("span",{class:"tag "+(c.taken?"g":"w")},c.taken?(c.away?c.away+" away":"All here"):"No register yet"),el("button",{class:"btn s",type:"button",onclick:()=>{R.cls=c.id;R.day=today();nav(role,"register")}},"Open")))),
    checkIn(h),
    acts.length?panel("From the district",acts.map(x=>line(x.title,`${x.person?x.person+". ":""}By ${longDay(x.due)}${x.outcome?". "+x.outcome:""}`,x.done_on?el("span",{class:"tag g"},"Done"):act("Mark as done",()=>db.from("district_actions").update({done_on:today()}).eq("id",x.id).select("id"),"Marked as done",again)))):null))});
@@ -164,17 +164,6 @@ PAGE.guidance=pageOf("Learner questions",async(late,again)=>{const[id,name]=theS
   panel("Waiting for an answer",open.length?open.map(reply):none("Nothing is waiting.")),
   panel("Applications",as.length?as.map(x=>el("div",{class:"it"},el("div",{class:"row bt"},el("b",{},`${full(x.learners)}: ${x.course}`),el("span",{class:"tag"},ST[x.status])),el("p",{class:"soft small"},`${x.place}. ${closes(x.closes_on)}`),el("details",{class:"mt"},el("summary",{},x.advice?"Your advice: "+x.advice:"Give advice"),form(async f=>{const{error}=await db.rpc("save_advice",{p_application:x.id,p_advice:v(f,"advice")});if(error)return dbErr(error);toast("Saved");await again()},"Save",area("Advice",{name:"advice",maxlength:1000}))))):none("No applications yet.")),
   done.length?panel("Answered",done.map(reply)):null)});
-
-/* ---------- Umkhondo admin ---------- */
-PAGE.admin=pageOf("Schools",async(late,again)=>{const[a,b,p]=await Promise.all([db.rpc("admin_summary"),db.rpc("my_districts"),db.rpc("admin_people")]);if(late())return;const ss=ok(a),ds=ok(b),ps=ok(p);
- show("Dashboard",band(myName(),greet(),"Every school on the platform. Learners' information is not shown here."),
-  el("div",{class:"stats"},box(String(ss.filter(s=>s.active).length),"Schools switched on"),box(String(ss.reduce((n,s)=>n+s.learners,0)),"Learners"),box(String(ss.reduce((n,s)=>n+s.staff,0)),"Staff accounts"),box(String(ds.length),"Districts")),
-  panel("Schools",ss.length?ss.map(s=>line(s.name,`${s.district??"No district"}. ${s.learners} learners, ${s.staff} staff${s.principals?"":". No principal yet"}`,el("span",{class:"tag "+(s.active?"g":"b")},s.active?"On":"Off"),makeCode("Principal code",{p_kind:"principal",p_school:s.id},"the principal of "+s.name),
-   act(s.active?"Switch off":"Switch on",()=>db.rpc("set_school_active",{p_school:s.id,p_active:!s.active}),s.active?"Switched off":"Switched on",again,s.active?`Switch off ${s.name}? Nobody at the school can open its information until you switch it on again.`:""))):none("No schools yet.")),
-  ds.length?adder("Add a school",f=>db.rpc("add_school",{p_name:v(f,"name"),p_district:v(f,"d")}),again,field("School name",{name:"name",maxlength:120,...TX}),pick("District","d",ds.map(d=>[d.id,d.name]))):null,
-  ps.length?panel("Principals and officials",ps.map(x=>{const n=x.name||"No name";return line(n,x.what,x.user_id===user.id?el("span",{class:"tag"},"You"):resetCode(x.user_id,n))})):null,
-  panel("Districts",ds.length?ds.map(d=>line(d.name,"",makeCode("Official code",{p_kind:"official",p_district:d.id},"an official of "+d.name))):none("Add a district first, then its schools.")),
-  user.is_anonymous?null:adder("Add a district",f=>db.rpc("add_district",{p_name:v(f,"name")}),again,field("District name",{name:"name",maxlength:120,...TX})))});
 
 /* ---------- Joining with a code ---------- */
 const joinPage=()=>show("Join your school",card(el("h1",{},"Join your school"),el("p",{class:"soft"},"Use the code your school gave you. If you already have an account, sign in first and choose “Use a code”."),

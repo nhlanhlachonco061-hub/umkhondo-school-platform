@@ -593,6 +593,91 @@ select t.be(2); select t.does('nobody backdates a release','update public.assess
 select t.sees('the real time is kept','public.assessments where id=t.id(401) and released_at > now() - interval ''1 hour''',1);
 reset role;
 
+-- The rest of Umkhondo Admin. 31 support officer, 32 data officer, 33 security officer
+insert into auth.users select t.id(g), jsonb_build_object('full_name','Person '||g) from generate_series(31,33) g;
+insert into public.platform_admins(user_id,job) values (t.id(31),'help'),(t.id(32),'data'),(t.id(33),'sec');
+create table t.k(k text primary key, v text); grant all on t.k to public;
+set role authenticated;
+select t.be(14); select t.does('admin registers a school',format('select public.register_school(''School R'',%L,''Independent school'',''North'',''Starter'',''Ms R'')',t.id(501)),1);
+select t.does('the same school twice is refused',format('select public.register_school('' school r '',%L,''Independent school'','''',''Starter'','''')',t.id(501)),-1);
+select t.sees('it is setting up','public.admin_schools() where name=''School R'' and state=''Setting up'' and plan=''Starter''',1);
+select t.does('admin writes a request down',format('select public.add_request(%L,''School Q'',''Public school'',''Ms Q'',100,'''')',t.id(501)),1);
+select t.does('rejecting needs a reason','select public.decide_request((select id from public.admin_requests()),false,'' '')',-1);
+select t.does('admin approves it','select public.decide_request((select id from public.admin_requests()),true)',1);
+select t.sees('and the school is there','public.admin_schools() where name=''School Q''',1);
+select t.sees('admin still reads no '||x,'public.'||x,0) from unnest(array['learners','marks','attendance','documents','support_plans','threads','help_requests','fee_rows']) x;
+-- Each job does its own work only
+select t.be(u) , t.does(n||' cannot register a school',format('select public.register_school(''X'',%L,''Public school'','''',''Trial'','''')',t.id(501)),-1), t.does(n||' cannot switch a school off',format('select public.set_school_state(%L,''Suspended'')',t.id(101)),-1),
+  t.does(n||' cannot use the old way either',format('select public.set_school_active(%L,false)',t.id(101)),-1), t.does(n||' cannot add a district','select public.add_district(''X'')',-1), t.does(n||' cannot publish','select public.save_announcement(null,''a'',''b'',''Update'',''all'')',-1),
+  t.does(n||' cannot make staff codes','select public.make_staff_code(''full'')',-1), t.does(n||' cannot raise their own job',format('select public.set_admin_job(%L,''full'')',t.id(u)),-1), t.does(n||' cannot do it directly','update public.platform_admins set job=''full''',-1),
+  t.does(n||' cannot close a portal','select public.set_switch(''off'',''portal|coach'',false,''Coach'')',-1), t.does(n||' cannot set the numbers','select public.set_numbers(80,45,30)',-1), t.sees(n||' sees every school','public.admin_schools()',4)
+  from (values (31,'support'),(32,'data'),(33,'security')) x(u,n);
+select t.be(31); select t.sees('support cannot read the log','public.admin_audit(50)',0); select t.sees('support cannot see data problems','public.data_checks()',0); select t.does('support cannot switch accounts off',format('select public.set_account(%L,false)',t.id(3)),-1);
+select t.does('support cannot invite a principal',format('select public.make_code(''principal'',%L)',t.id(101)),-1); select t.does('support can make a reset code',format('select public.make_reset_code(%L)',t.id(1)),1);
+select t.be(32); select t.does('data officer cannot make reset codes',format('select public.make_reset_code(%L)',t.id(1)),-1); select t.sees('data officer sees no accounts','public.admin_accounts()',0); select t.sees('data officer sees no requests for help','public.admin_tickets()',0);
+select t.be(33); select t.does('security invites a principal',format('select public.make_code(''principal'',%L)',t.id(101)),1); select t.does('security switches a page off','select public.set_switch(''off'',''page|teacher|photo'',false,''Teacher: Photo to marks'')',1);
+select t.does('but not the admin pages','select public.set_switch(''off'',''page|admin|audit'',false,''x'')',-1); select t.does('nor something odd','select public.set_switch(''off'',''page|teacher|<b>'',false,''x'')',-1); select t.does('nor an unknown list','select public.set_switch(''owner'',''page|teacher|photo'',false,''x'')',-1);
+select t.be(2); select t.sees('a teacher is told about it','(select public.my_rules() r) x where r->''off'' ? ''page|teacher|photo''',1);
+select t.does('a teacher cannot switch it on','select public.set_switch(''off'',''page|teacher|photo'',true,''x'')',-1);
+select t.sees('a teacher gets nothing from '||x,'public.'||x,0) from unnest(array['admin_schools()','admin_accounts()','admin_tickets()','admin_requests()','admin_staff()','data_checks()','admin_audit(100)','maintenance','announcements','data_asks','record_checks']) x;
+select t.sees('nor the health page','(select public.admin_health() h) x where h is not null',0);
+select t.does('nobody reads '||x||' directly','select * from private.'||x,-1) from unnest(array['admin_log','accounts_off','pretend_people','school_accounts','school_requests','platform_rules','use_days','used_on','app_errors']) x;
+select t.does('nobody writes the log','select private.alog(null,''Admin'',''x'')',-1);
+-- Support requests
+select t.does('teacher asks for help',format('select public.ask_support(''teacher'',%L,''Marks'',''The mark book is slow'')',t.id(101)),1);
+select t.does('no empty question',format('select public.ask_support(''teacher'',%L,''Marks'','' '')',t.id(101)),-1);
+select t.does('another school is not put on it',format('select public.ask_support(''teacher'',%L,''Marks'',''Second question'')',t.id(102)),1);
+select t.be(6); select t.does('learner asks for help',format('select public.ask_support(''learner'',%L,''Sign-in'',''I cannot see my marks'')',t.id(101)),1);
+select t.be(3); select t.sees('a colleague does not see it','public.help_tickets',0); select t.does('nor answers it','select public.answer_ticket((select id from public.help_tickets limit 1),''x'')',-1);
+select t.be(31); select t.sees('support sees three','public.admin_tickets()',3); select t.sees('one of them without a school','public.admin_tickets() where place=''''',1); select t.sees('the learner has no name','public.admin_tickets() where role=''learner'' and who=''A learner''',1);
+insert into t.k select 'tk', id::text from public.admin_tickets() where body='The mark book is slow';
+select t.does('support asks back',format('select public.work_ticket(%L,''Waiting for you'',''Which class?'',''Person 31'')',(select v from t.k where k='tk')),1);
+select t.does('no solution without words',format('select public.work_ticket(%L,''Resolved'')',(select v from t.k where k='tk')),-1);
+select t.be(33); select t.does('security cannot work on it',format('select public.work_ticket(%L,''Resolved'',''x'')',(select v from t.k where k='tk')),-1);
+select t.be(2); select t.sees('teacher reads the question','public.ticket_notes where from_support',1); select t.does('teacher answers',format('select public.answer_ticket(%L,''Grade 9B'')',(select v from t.k where k='tk')),1); select t.sees('and it is in progress again','public.help_tickets where state=''In progress''',1);
+select t.does('who helps stays inside Umkhondo','select owner from public.help_tickets',-1); select t.does('teacher cannot resolve it directly','update public.help_tickets set state=''Resolved''',-1);
+select t.does('ten open questions at most',format('select public.ask_support(''teacher'',%L,''Marks'',''More'') from generate_series(1,9)',t.id(101)),-1);
+-- Announcements and maintenance
+select t.be(14); select t.does('admin drafts one','select public.save_announcement(null,''Hello'',''New pages'',''Update'',''teacher'')',1);
+select t.be(5); select t.sees('a draft is hidden','public.announcements',0);
+select t.be(14); select t.does('admin publishes','select public.move_announcement((select id from public.announcements),''Published'')',1); select t.does('a published one is not rewritten','select public.save_announcement((select id from public.announcements),''Other'',''x'',''Update'',''all'')',-1);
+select t.be(5); select t.sees('now it shows','public.announcements',1); select t.does('parent puts it away','insert into public.announcements_seen(announcement_id) select id from public.announcements',1); select t.does('nobody publishes for Umkhondo','update public.announcements set title=''x''',-1);
+select t.be(14); select t.does('admin plans maintenance','select public.plan_maintenance(''Upgrade'',current_date+3,''22:00'',true)',1); select t.does('and marks it done','select public.maintenance_done((select id from public.maintenance))',1);
+-- Accounts
+select t.be(33); select t.sees('security sees accounts','public.admin_accounts(''teacher'',null,''Person 3'')',1); select t.sees('learner accounts have no name','public.admin_accounts(''learner'') where name like ''Learner account%''',1); select t.sees('and are not found by name','public.admin_accounts(''learner'',null,''Person 6'')',0);
+select t.does('security switches an account off',format('select public.set_account(%L,false)',t.id(3)),1); select t.does('not their own',format('select public.set_account(%L,false)',t.id(33)),-1); select t.does('nor a colleague''s',format('select public.set_account(%L,false)',t.id(14)),-1);
+select t.be(3); select t.sees('an account that is off sees no '||x,'public.'||x,0) from unnest(array['learners','marks','classes','attendance']) x; select t.sees('and is told why','(select public.my_rules() r) x where (r->>''account_off'')::boolean',1);
+select t.be(33); select t.does('parent account off',format('select public.set_account(%L,false)',t.id(5)),1); select t.be(5); select t.sees('parent sees no child','public.learners',0); select t.be(33); select t.does('and on again',format('select public.set_account(%L,true)',t.id(5)),1); select t.be(5); select t.sees('the child is back','public.learners',(select count(*) from public.guardians));
+select t.be(33); select t.does('teacher back on',format('select public.set_account(%L,true)',t.id(3)),1);
+select t.does('a teacher becomes a coach',format('select public.change_role(%L,%L,''teacher'',''coach'')',t.id(4),t.id(101)),1); select t.be(4); select t.sees('and reads no marks now','public.marks',0);
+select t.be(33); select t.does('and back',format('select public.change_role(%L,%L,''coach'',''teacher'')',t.id(4),t.id(101)),1); select t.does('nobody is made admin this way',format('select public.change_role(%L,%L,''teacher'',''admin'')',t.id(4),t.id(101)),-1);
+select t.be(1); select t.does('a principal cannot do this',format('select public.change_role(%L,%L,''teacher'',''principal'')',t.id(4),t.id(101)),-1);
+-- Umkhondo staff
+select t.be(14); insert into t.k select 'c', public.make_staff_code('help'); select t.does('admin cannot lower themselves',format('select public.set_admin_job(%L,''help'')',t.id(14)),-1); select t.does('admin changes a job',format('select public.set_admin_job(%L,''sec'')',t.id(31)),1); select t.does('and back',format('select public.set_admin_job(%L,''help'')',t.id(31)),1);
+select t.does('a school code cannot make staff','select public.make_code(''admin'')',-1);
+select t.be(8); select t.does('a newcomer joins the staff',format('select public.use_code(%L)',(select v from t.k where k='c')),1); select t.sees('with that job only','public.platform_admins where job=''help''',1); select t.hint('the code works once',format('select public.use_code(%L)',(select v from t.k where k='c')),'bad_code');
+select t.be(14); select t.does('admin takes the access away',format('select public.set_admin_job(%L,'''')',t.id(8)),1); select t.be(8); select t.sees('and it is gone','public.admin_schools()',0);
+-- Data and one record
+select t.be(32); select t.sees('data officer sees problems of schools','(select distinct school_id from public.data_checks()) x where school_id=t.id(101)',1); select t.does('asks the school',format('select public.ask_fix(%L,''nodocs'')',t.id(101)),1); select t.does('not twice',format('select public.ask_fix(%L,''nodocs'')',t.id(101)),-1);
+select t.does('no request for a problem that is not there',format('select public.ask_fix(%L,''nohead'')',t.id(101)),-1);
+select t.be(7); select t.sees('another principal does not see it','public.data_asks',0);
+select t.be(1); select t.sees('the principal sees it','public.data_asks',1); select t.does('and says it is fixed','select public.fixed_ask((select id from public.data_asks))',1);
+select t.be(32); select t.does('data officer asks for one record',format('select public.ask_record(%L,''1'',''Report is empty'')',t.id(101)),1); insert into t.k select 'rc', id::text from public.record_checks;
+select t.does('not before the principal agrees',format('select public.use_record(%L)',(select v from t.k where k='rc')),-1); select t.does('nor by agreeing alone',format('select public.decide_record(%L,true)',(select v from t.k where k='rc')),-1);
+select t.be(7); select t.does('another principal cannot agree',format('select public.decide_record(%L,true)',(select v from t.k where k='rc')),-1);
+select t.be(1); select t.does('the principal agrees',format('select public.decide_record(%L,true)',(select v from t.k where k='rc')),1);
+select t.be(32); select t.sees('only yes or no comes back',format('(select value from jsonb_each(public.use_record(%L)) where jsonb_typeof(value)=''boolean'') x',(select v from t.k where k='rc')),7); select t.does('and only once',format('select public.use_record(%L)',(select v from t.k where k='rc')),-1);
+select t.be(5); select t.sees('the parent can see that it happened',format('public.record_opens(%L) where job=''umkhondo''',t.id(201)),1);
+-- Monitoring and log
+select t.be(2); select t.does('use is counted','select public.note_use(''teacher'',5,4000)',1); select t.does('and again','select public.note_use(''teacher'',5,4000)',1); select t.does('an error is written down','select public.note_error(''teacher, marks'',''Bad value "Thabo Mokoena" for a@b.co 0123456789'')',1);
+select t.be(32); select t.sees('one person today','(select jsonb_array_elements(public.admin_health()->''days'') d) x where (d->>''people'')::int=1',1); select t.sees('ten pages','(select jsonb_array_elements(public.admin_health()->''pages'') d) x where (d->>''opens'')::int=10',1);
+select t.sees('names, emails and numbers are taken out','(select jsonb_array_elements(public.admin_health()->''errors'') d) x where d->>''what''=''Bad value … for … #''',1);
+select t.does('data officer marks it fixed','select public.error_fixed((public.admin_health()->''errors''->0->>''id'')::uuid)',1);
+select t.be(33); select t.sees('security reads the log','(select 1 from public.admin_audit(500) limit 1) x',1); select t.sees('the log names no learner','public.admin_audit(500) where what ~ ''L (One|Two|Three)''',0);
+select t.be(14); select t.does('admin sets the numbers','select public.set_numbers(90,55,30)',1); select t.does('not outside the limits','select public.set_numbers(10,55,30)',-1); select t.does('admin puts them back','select public.set_numbers(85,50,60)',1);
+reset role;
+select t.does('the admin log cannot be changed','update private.admin_log set what=''x''',-1); select t.does('nor emptied','delete from private.admin_log',-1);
+
 -- Visitors trying the platform
 reset role;
 insert into auth.users(id,is_anonymous) values (t.id(21),true),(t.id(22),true);
@@ -628,6 +713,13 @@ select t.does('visitor books a meeting','select public.book_meeting(m.day_id,m.t
 select t.does('visitor looks around as support official',format('select public.set_official_job(%L,%L,''support'')',(select district_id from public.platform_admins),auth.uid()),1);
 select t.sees('and sees the case','public.referred_cases()',1);
 select t.does('and goes back',format('select public.set_official_job(%L,%L,''director'')',(select district_id from public.platform_admins),auth.uid()),1);
+select t.sees('visitor gets admin pages with something in them','(select id from public.admin_tickets() union all select id from public.admin_requests() union all select user_id from public.admin_accounts() where example) x',12);
+select t.does('visitor switches a pretend account off','select public.set_account((select user_id from public.admin_accounts('''',null,''Sithole'')),false)',1);
+select t.does('but no real one',format('select public.set_account(%L,false)',t.id(2)),-1);
+select t.does('visitor closes a pretend portal','select public.set_switch(''off'',''portal|coach'',false,''Coach'')',1);
+select t.does('visitor publishes to their own district','select public.move_announcement((select id from public.announcements where state=''Draft''),''Published'')',1);
+select t.does('visitor looks as support officer','select public.set_admin_job(auth.uid(),''help'')',1); select t.does('who cannot publish','select public.save_announcement(null,''a'',''b'',''Update'',''all'')',-1); select t.does('and goes back','select public.set_admin_job(auth.uid(),''full'')',1);
+select t.hint('visitor cannot make staff codes','select public.make_staff_code(''full'')','pretend');
 select t.hint('visitor cannot invite people','select public.make_code(''teacher'',(select school_id from public.memberships limit 1))','pretend');
 select t.hint('visitor cannot make reset codes',format('select public.make_reset_code(%L)',t.id(2)),'pretend');
 select t.does('visitor adds a pretend school','select public.add_school(''Mine'',(select district_id from public.platform_admins))',1);
@@ -636,16 +728,17 @@ select t.does('visitor cannot reach the trial list','select * from private.trial
 select t.visit(22); select t.trial('second visitor starts','started');
 select t.sees('second visitor sees only their own 16','public.learners',16);
 select t.sees('second visitor sees only own schools','public.admin_summary()',3);
+select t.sees('nor the first one''s announcement','public.announcements where state=''Published'' and scope is not null',0); select t.sees('nor the closed portal','(select public.my_rules() r) x where r->''off'' ? ''portal|coach''',0);
 select t.sees('second visitor does not see the first one''s mark','public.marks where mark=99',0);
 reset role;
-set role authenticated; select t.be(14); select t.sees('real admin does not see visitors'' schools','public.admin_summary()',2); reset role;
+set role authenticated; select t.be(14); select t.sees('real admin does not see visitors'' schools','public.admin_summary()',4); select t.sees('nor in the new pages','(select id from public.admin_schools() where name like ''%Combined%'' union all select id from public.admin_tickets() where place like ''Riverbend%'' union all select id from public.admin_requests() union all select user_id from public.admin_accounts() where example) x',0); reset role;
 select t.sees('trials stay out of the history','public.audit_log a, t.before b where a.id = (select max(id) from public.audit_log) and (select count(*) from public.audit_log) <> b.n',0);
 update private.trials set started_at = now() - interval '2 days' where user_id = t.id(21);
 select private.clear_old_trials();
 select t.sees('old trial account is gone','auth.users where id=t.id(21)',0);
-select t.sees('newer trial and other schools stay','public.schools',5);
+select t.sees('newer trial and other schools stay','public.schools',7);
 select t.sees('only the old trial''s learners went','t.before b where (select count(*) from public.learners) = b.l + 29',1);
-select t.sees('normal accounts stay','auth.users where not is_anonymous',17);
+select t.sees('normal accounts stay','auth.users where not is_anonymous',20);
 insert into private.trials(school_id,user_id) select gen_random_uuid(), gen_random_uuid() from generate_series(1,299);
 insert into auth.users(id,is_anonymous) values (t.id(23),true); set role authenticated;
 select t.visit(23); select t.trial('a limit stops floods','P0001');
