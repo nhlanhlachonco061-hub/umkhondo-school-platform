@@ -12,7 +12,7 @@ const SITE="https://nhlanhlachonco061-hub.github.io/umkhondo-school-platform/";
 const copy=f=>{fs.mkdirSync(path.dirname(path.join(out,f)),{recursive:true});fs.copyFileSync(path.join(root,f),path.join(out,f))};
 const walk=d=>fs.readdirSync(path.join(root,d),{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+"/"+e.name):[d+"/"+e.name]);
 // The portraits of invented people stay out
-const people=/images\/(L\d+|[sou]_\w+|sh_\w+|head|parent)\.webp$/;
+const people=/images\/(L\d+|g\d|[sou]_\w+|sh_\w+|head|parent)\.webp$/;
 [...walk("app"),...walk("assets").filter(f=>!people.test(f)),"css/shared.css","css/demo.css","js/shared/icons.js","THIRD-PARTY-NOTICES.txt"].forEach(copy);
 const edit=(f,g)=>{const p=path.join(out,f),a=fs.readFileSync(p,"utf8"),b=g(a);if(a===b)stop("Nothing changed in "+f);fs.writeFileSync(p,b)};
 edit("app/config.js",()=>`"use strict";\n/* The database for real schools. The publishable key is meant to be public: the access rules in the database protect the data. */\nconst CONFIG={url:"${url}",key:"${key}",test:false};\n`);

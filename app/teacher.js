@@ -9,7 +9,9 @@ const TERMS=[1,2,3,4].map(t=>[t,"Term "+t]);
 const pairList=()=>classes.flatMap(c=>c.subjects.map(s=>[c.id+"|"+s,`Grade ${c.name}, ${s}`]));
 const splitPair=p=>{const[c,...s]=p.split("|");return{c:classes.find(x=>x.id===c),s:s.join("|")}};
 /* Shows a form in a window on top of the page. It closes once the form is saved */
-const ask=(title,send,label,done,again,...fields)=>sheet(title,form(async f=>{const m=await send(f);if(m)return typeof m==="string"?m:dbErr(m);sheetBox.close();toast(done);await again()},label,...fields));
+const ask=(title,send,label,done,again,...fields)=>askIn(title,form(async f=>{const m=await send(f);if(m)return typeof m==="string"?m:dbErr(m);sheetBox.close();toast(done);await again()},label,...fields));
+/* A form in a pop-up, with Cancel next to its button */
+const askIn=(title,f)=>{const b=f.querySelector("button[type=submit]"),r=el("div",{class:"row"});b.before(r);r.append(b,el("button",{class:"btn",type:"button",onclick:()=>sheetBox.close()},"Cancel"));sheetBox.replaceChildren(el("h2",{class:"mb"},title),f);if(!sheetBox.open)sheetBox.showModal()};
 const small=(t,f,cls="btn s")=>el("button",{class:cls,type:"button",onclick:f},t);
 /* The learners of the classes on this page, with their class. Read in parts, because the database sends at most 1000 rows at a time */
 const allRows=async make=>{const out=[];for(let i=0;;i+=1000){const r=ok(await make().range(i,i+999));out.push(...r);if(r.length<1000)return out}};

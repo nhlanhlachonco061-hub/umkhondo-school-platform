@@ -53,3 +53,10 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:.4rem}fieldset+fieldset{ma
 .scroll{max-height:560px;overflow:auto}
 /* ---------- Parent pages ---------- */
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:.5rem}.slots .btn{justify-content:center}.slots .btn:disabled{opacity:.55;text-decoration:line-through}
+
+/* ---------- Learner portal, as in the demo ---------- */
+.lch{width:100%;max-width:660px;min-width:300px;display:block}.lch polyline{fill:none;stroke:var(--pd);stroke-width:3;stroke-linejoin:round}.lch circle{fill:var(--pd);stroke:#fff;stroke-width:2}
+.cover{width:100%;border-radius:8px;display:block}.fitl{max-width:300px}.dtl{display:block}.walk #account{margin-bottom:2rem}
+.doors8 .art{object-position:50% 30%}.kids button>span{font-weight:inherit}
+@media(max-width:760px){.band .kids .pic{display:inline-grid}}
+.strip .at-tvet{object-position:50% 8%}

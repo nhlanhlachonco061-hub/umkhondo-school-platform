@@ -6,20 +6,20 @@
 const ic=n=>{const t=document.createElement("template");/* Only the fixed drawings from icons.js, never anything a person typed */
  t.innerHTML=`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Object.hasOwn(ICONS,n)?ICONS[n]:""}</svg>`;return t.content.firstChild};
 const art=(k,cls="")=>el("img",{class:"art "+cls,src:`../assets/images/${k}.webp`,alt:"",loading:"lazy"});
-const LOOK={principal:["office","layout-dashboard","The whole school on one page, and what needs you today."],teacher:["door","clipboard-check","Take the register, enter marks and set homework."],parent:["family","heart-handshake","Follow each child and report an absence."],learner:["lab","graduation-cap","My marks, my homework and what comes after school."],
- coach:["team","trophy","See who is coming to practice, tick them off and add the score."],adviser:["adviser","compass","Answer questions from learners and parents."],district:["district","landmark","Find a problem, give it to someone and see if it worked."],admin:["v_ops","server","Look after the schools on the platform."]};
+const LOOK={learner:["lab","graduation-cap","My marks, my homework, my goals and what comes after school."],parent:["kitchen","heart-handshake","Follow each child, report an absence, sign, pay and talk to the school."],teacher:["door","clipboard-check","Take the register, photograph a mark sheet and let the reports build themselves."],coach:["team","trophy","See who is coming to practice, tick them off and add the score."],
+ principal:["office","layout-dashboard","The whole school on one page, and what needs you today."],district:["district","landmark","Find a problem, give it to someone and see if it worked."],adviser:["adviser","compass","Answer questions from learners and parents, person to person."],admin:["v_ops","server","Look after schools, accounts, support and security."]};
 /* Invented people, made with AI. Shown only in the test system, so a real person never gets someone else's face */
 const FACES={"Lerato Mokoena":"L1","Sipho Zulu":"L2","Ayanda Khoza":"L3","Kagiso Molefe":"L4","Chloé Fortuin":"L5","Johan Botha":"L6","Priya Govender":"L7","Musa Mthembu":"L8","Thabo Mokoena":"L9","Naledi Sithole":"L10","Bongani Cele":"L11","Amahle Dube":"L12","Ruan Pretorius":"L13","Fatima Essop":"L14","Lwazi Ngcobo":"L15","Mei Chen":"L16","Lindiwe Mokoena":"L17","Themba Nkosi":"L18","Emma Naidoo":"L19","Sibusiso Shezi":"L20","Nomvula Radebe":"L21","Daniel Smit":"L22","Zinhle Mbatha":"L23","Aiden Jacobs":"L24",
- "Mrs Naidoo":"head","Mr Dlamini":"s_dl","Nomsa Mokoena":"parent","Ms Adams":"s_ad","Mr Mabuza":"s_ca","Mr Khumalo":"o_director","Mr Nkosi":"u_ad"};
+ "Mrs R. Naidoo":"head","Mr S. Dlamini":"s_dl","Nomsa Mokoena":"parent","Ms P. Adams":"s_ad","Mr V. Mabuza":"s_ca","Mr T. Khumalo":"o_director","Mr Nkosi":"u_ad","Ms N. Buthelezi":"s_bu","Mr K. Pillay":"s_pi","Ms T. Mabaso":"s_mb","Mr D. Jacobs":"s_ja","Mrs A. Fourie":"s_fo","Mr L. Mokoatle":"s_mo","Mrs H. van Wyk":"s_vw"};
 /* Who a visitor pretends to be */
-const PRETEND={principal:"Mrs Naidoo",teacher:"Mr Dlamini",parent:"Nomsa Mokoena",coach:"Ms Adams",adviser:"Mr Mabuza",district:"Mr Khumalo",admin:"Mr Nkosi"};
+const PRETEND={principal:"Mrs R. Naidoo",teacher:"Mr S. Dlamini",parent:"Nomsa Mokoena",coach:"Ms P. Adams",adviser:"Mr V. Mabuza",district:"Mr T. Khumalo",admin:"Mr Nkosi"};
 const pic=(name,cls="")=>{const f=CONFIG.test&&Object.hasOwn(FACES,name)?FACES[name]:"";
  return el("span",{class:"pic "+cls,"aria-hidden":"true"},f?el("img",{src:`../assets/images/${f}.webp`,alt:""}):el("b",{},(name.match(/(?<![\p{L}'’])\p{L}/gu)||["?"]).filter((_,i,a)=>i===0||i===a.length-1).join("").toUpperCase()))};
 const myName=()=>user?.is_anonymous?PRETEND[role]||(kids[0]?full(kids[0]):"Visitor"):fullName||(role==="learner"&&kids[0]?full(kids[0]):"");
 const greet=()=>{const h=+new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Johannesburg",hour:"2-digit",hour12:false}).format(new Date());return`Good ${h<12?"morning":h<17?"afternoon":"evening"}${myName()?", "+myName():""}`};
 
 /* ---------- Dashboard parts ---------- */
-const band=(name,title,sub,...more)=>el("div",{class:"band"},el("div",{},pic(name,"x"),el("div",{class:"grow"},el("h1",{},title),el("p",{},sub),more)),el("div",{class:"sceneb"},art(role==="learner"&&kids.some(k=>(kidClass(k)?.classes?.grade??0)>=11)?"matric":LOOK[role][0])));
+let scene="";const band=(name,title,sub,...more)=>el("div",{class:"band"},el("div",{},pic(name,"x"),el("div",{class:"grow"},el("h1",{},title),el("p",{},sub),more)),el("div",{class:"sceneb"},art(role==="learner"&&scene||LOOK[role][0])));
 /* A number that opens the page behind it. to is a page, or something to do */
 const tile=(v,label,to,hint,hot)=>{const inside=[el("b",{},v),el("span",{},label)],cls="stat"+(hot?" hot":""),can=typeof to==="function"||pages().some(p=>p[0]===to);
  return can?el("button",{class:cls,type:"button",onclick:typeof to==="function"?to:()=>nav(role,to)},inside,el("i",{},hint)):el("div",{class:cls},inside)};
@@ -41,23 +41,30 @@ const FAM={homework:"Learning",timetable:"Learning",books:"Learning",goals:"Lear
 /* The headings in the teacher's menu */
 const TG={home:"Today",register:"Today",timetable:"Today",plans:"Teaching",homework:"Teaching",marks:"Marks and reports",photo:"Marks and reports",reports:"Marks and reports",export:"Marks and reports",insights:"Learners",records:"Learners",support:"Learners",extramurals:"Learners",merits:"Learners",inbox:"Parents",meetings:"Parents",notices:"Parents",privacy:"Parents"};
 const PG={school:"Today",registers:"Today",register:"Today",learners:"Learners",records:"Learners",subjects:"Learners",matric:"Learners",support:"Learners",sport:"Learners",safety:"Learners",enrol:"Admin",vault:"Admin",fees:"Admin",marks:"Marks and reports",reports:"Marks and reports",staff:"Staff",classes:"Staff",cover:"Staff",timetable:"Staff",coverage:"Staff",cpd:"Staff",inbox:"Parents",meetings:"Parents",notices:"Parents",engage:"Parents"};
-const groupOf=p=>role==="admin"?AG[p]||"Data and settings":role==="teacher"?TG[p]:role==="principal"?PG[p]||"School":role==="district"?DG[p]||"Office":role!=="learner"&&role!=="parent"?GROUP[p]||"Start":FAMP.has(p)?role==="learner"?"About me":"My child":role==="parent"&&FAM[p]==="My future"?"After school":FAM[p]||"Start";
+const groupOf=p=>role==="learner"&&(p==="notices"||p==="privacy")?"My account":role==="admin"?AG[p]||"Data and settings":role==="teacher"?TG[p]:role==="principal"?PG[p]||"School":role==="district"?DG[p]||"Office":role!=="learner"&&role!=="parent"?GROUP[p]||"Start":FAMP.has(p)?role==="learner"?"About me":"My child":role==="parent"&&FAM[p]==="My future"?"After school":FAM[p]||(role==="learner"?"Today":"Start");
 const GROUP={support:"People",reports:"Teaching",inbox:"Parents",records:"People",learners:"People",classes:"People",staff:"People",register:"Teaching",marks:"Teaching",homework:"Teaching",timetable:"Teaching",notices:"Parents",career:"After school",advised:"People",scores:"My teams"};
 const link=(r,p,at,...kids)=>el("a",{href:`#${r}-${p}`,"aria-current":at?"page":null,onclick:e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();menuBox.close();nav(r,p)}},...kids);
 const menuBox=$("#menu");
 /* Drawn again with every page, from the roles and pages this person has */
-function drawTop(){const on=user&&roles.length;$("#top").hidden=!user;$("#menuopen").hidden=!on;$("#back").hidden=!on||depth<1;
+function drawTop(){const on=user&&roles.length&&!atHome;$("#top").hidden=!user||atHome;$("#menuopen").hidden=!on;$("#back").hidden=!on||depth<1;
  on?document.documentElement.dataset.r=role:delete document.documentElement.dataset.r;
  $("#where").replaceChildren(...(on?[el("b",{},roles.find(x=>x[0]===role)?.[1]||""),el("span",{},pages().find(x=>x[0]===page)?.[1]||"")]:[]));
- const row=$("#roles");row.replaceChildren(...(on&&roles.length>1?roles.map(([r,t])=>{const a=link(r,"",r===role,t);a.href=`#${r}-home`;a.dataset.r=r;return a}):[]));
- const now=row.querySelector("[aria-current]");if(now)row.parentNode.scrollLeft=now.offsetLeft-70}
+ const row=$("#roles"),list=user?roles:CONFIG.test?Object.entries(ROLE_TITLE):[];
+ row.replaceChildren(...(list.length>1?[el("a",{href:"#home","aria-current":atHome?"page":null,onclick:e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();goHome()}},"Home"),...list.map(([r,t])=>{const a=link(r,"",!!on&&r===role,t);a.href=`#${r}-home`;a.dataset.r=r;return a})]:[]));
+ const now=row.querySelector("[aria-current]");if(now)row.parentNode.scrollLeft=now.offsetLeft-60;drawBell()}
+/* The bell: news for this person that was not read yet */
+const BELL={role:"",at:0,all:[],fresh:[]},hasBell=()=>user&&!atHome&&(role==="learner"||role==="parent")&&kids.length;
+const drawBell=()=>{const b=$("#bell"),n=BELL.role===role?BELL.fresh.length:0;b.hidden=!hasBell();b.setAttribute("aria-label",`Alerts, ${n} new`);b.replaceChildren(ic("bell"),...(n?[el("span",{class:"dot"},n>99?"99+":String(n))]:[]))};
+const ring=async()=>{if(!hasBell()||BELL.role===role&&Date.now()-BELL.at<60000)return;const r=role;try{const x=await alertsOf();if(r!==role||!user)return;const mine=l=>r==="parent"?l:l.filter(a=>pages().some(p=>p[0]===a.page)&&!/ wrote to the career adviser| asks for a book/.test(a.title));Object.assign(BELL,{role:r,at:Date.now(),all:mine(x.all),fresh:mine(x.fresh)});drawBell()}catch{/* the bell is an extra. The page itself works */}};
+$("#bell").addEventListener("click",()=>{const a=BELL.role===role?BELL.all:[];sheet("Alerts",a.length?a.map(x=>el("div",{class:"it"},el("b",{},x.title),el("p",{class:"small soft"},new Date(x.at).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})))):none("No alerts yet. Absences, new marks and practice reminders appear here."));
+ if(BELL.fresh.length){db.from("alert_prefs").upsert({user_id:user.id,seen_at:a[0].at}).then(()=>{},()=>{});BELL.fresh=[];drawBell()}});
 const openMenu=()=>{const groups={};for(const x of pages())(groups[groupOf(x[0])]??=[]).push(x);const name=myName(),items=[];
  const doit=(icon,t,f)=>el("button",{class:"mi",type:"button",onclick:()=>{menuBox.close();f()}},ic(icon),t),side=f=>()=>{if(leaveOk()){drop();f()}};
  const find=el("input",{class:"in",type:"search",placeholder:"Find a page","aria-label":"Find a page",oninput:e=>{const q=e.target.value.trim().toLowerCase();for(const[a,t]of items)a.hidden=!t.toLowerCase().includes(q);menuBox.querySelectorAll("[data-g]").forEach(g=>g.hidden=![...g.querySelectorAll("a")].some(a=>!a.hidden))}});
  menuBox.replaceChildren(el("div",{class:"row bt"},el("div",{class:"row"},pic(name||"?"),el("div",{},el("b",{},name||"Signed in"),el("br"),el("span",{class:"small soft"},roles.find(x=>x[0]===role)?.[1]))),el("button",{class:"btn s",type:"button",onclick:()=>menuBox.close()},"Close")),
   pages().length>4?el("p",{class:"mt"},find):"",
-  ...Object.entries(groups).map(([g,ps])=>el("div",{"data-g":true},el("h3",{},g),ps.map(([p,t])=>{const a=link(role,p,p===page,ic(ICON[p]),t);items.push([a,t]);return a}))),
-  el("h3",{},"My account"),...(role==="admin"?[]:[doit("life-buoy","Get technical help",()=>techHelp())]),...(user.is_anonymous?[]:[doit("ticket","Use a code",side(()=>useCode())),doit("key-round","Change password",side(()=>newPassword()))]),doit("x",user.is_anonymous?"End my visit":"Sign out",()=>out.click()),
+  ...Object.entries(groups).sort((a,b)=>(a[0]==="My account")-(b[0]==="My account")).map(([g,ps])=>el("div",{"data-g":true},el("h3",{},g),ps.map(([p,t])=>{const a=link(role,p,p===page,ic(ICON[p]),t);items.push([a,t]);return a}))),
+  ...(role==="admin"?[]:[el("h3",{},"Help"),doit("circle-help","Get technical help",()=>techHelp())]),...("My account"in groups?[]:[el("h3",{},"My account")]),...(user.is_anonymous?[]:[doit("ticket","Use a code",side(()=>useCode())),doit("key-round","Change password",side(()=>newPassword()))]),doit("x",user.is_anonymous?"End my visit":"Sign out",()=>out.click()),
   el("a",{href:"../index.html"},ic("arrow-left"),"Umkhondo website"));menuBox.showModal()};
 $("#menuopen").prepend(ic("menu"));$("#back").prepend(ic("arrow-left"));
 $("#menuopen").addEventListener("click",openMenu);$("#back").addEventListener("click",()=>history.back());
@@ -67,12 +74,25 @@ menuBox.addEventListener("click",e=>{if(e.target===menuBox)menuBox.close()});
 /* Every page has an address such as #teacher-marks. depth counts the pages since the start */
 let depth=history.state?.n||0,held=false;
 const address=()=>{const m=location.hash.match(/^#([a-z]+)-([a-z]*)$/);return m?{r:m[1],p:m[2]}:{r:"",p:""}};
-const nav=(r,p)=>{if(r===role&&(p||pages()[0]?.[0])===page||!leaveOk())return;drop();history.pushState({n:++depth},"",`#${r}-${p}`);openRole(r,p)};
-addEventListener("popstate",()=>{if(held){held=false;return}if(!user||!roles.length)return;menuBox.close();const n=history.state?.n||0,{r,p}=address();
+const nav=(r,p)=>{if(!user)return walkIn(r);if(!atHome&&r===role&&(p||pages()[0]?.[0])===page||!leaveOk())return;drop();history.pushState({n:++depth},"",`#${r}-${p}`);openRole(r,p)};
+addEventListener("popstate",()=>{if(held){held=false;return}if(!user){depth=history.state?.n||0;return location.hash==="#signin"?signIn():front()}if(!roles.length)return;menuBox.close();const n=history.state?.n||0,{r,p}=address();
  if(!leaveOk()){if(n!==depth){held=true;history.go(depth-n)}return}
- drop();depth=n;openRole(roles.some(x=>x[0]===r)?r:role,p)});
+ drop();depth=n;if(location.hash==="#home")return home();openRole(roles.some(x=>x[0]===r)?r:role,p)});
 
 /* ---------- Before signing in ---------- */
 const gate=c=>el("div",{class:"gate"},el("div",{class:"gatep"},art("v_cover"),el("p",{},"Together, We Shape the Future.")),c);
-const doors=enter=>el("section",{class:"mt"},el("h2",{class:"big"},"Step inside a portal"),el("p",{class:"soft mb"},"Every portal has its own colour and its own job. Choose one to try it in a pretend school."),
- el("div",{class:"doors8"},Object.entries(LOOK).map(([r,[scene,,text]])=>{const b=el("button",{type:"button","data-r":r,onclick:async()=>{b.disabled=true;const m=await enter(r).catch(problem);if(m){toast(m);b.disabled=false}}},el("span",{class:"sc"},art(scene)),el("span",{class:"tx"},el("b",{},ROLE_TITLE[r]),el("span",{},text),ic("arrow-right")));return b})));
+/* The first page, as in the demo: every portal on a card. Someone with an account sees their own portals */
+let atHome=false,entering=false;
+const walkIn=async r=>{if(entering)return;entering=true;toast("Opening your pretend school…");const m=await enter(r).catch(problem);entering=false;$("#toast").textContent=m||""};
+const doors=list=>el("div",{class:"doors8"},list.map(r=>{const[scene,,text]=LOOK[r];return el("button",{type:"button","data-r":r,onclick:()=>nav(r,"")},el("span",{class:"sc"},art(scene)),el("span",{class:"tx"},el("b",{},ROLE_TITLE[r]),el("span",{},text),ic("arrow-right")))}));
+const home=()=>{run++;const own=user&&!user.is_anonymous;
+ show(own?"Home":"Explore the platform",el("div",{class:"wrap"},el("h1",{},own?"Choose a portal":"Explore the platform"),el("p",{},own?"Every portal has its own colour and its own job.":"Every portal has its own colour and its own job. Open one and click around. There is nothing to sign up for. Please do not enter real learner or personal information."),
+  user?null:el("div",{class:"row mb",id:"account"},el("b",{},"Do you have an account?"),el("button",{class:"btn m",type:"button",onclick:toSignIn},"Sign in"),el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),
+  doors(user?roles.map(x=>x[0]):Object.keys(ROLE_TITLE))));
+ atHome=true;root.querySelectorAll(":scope>.news").forEach(n=>n.remove());root.className="walk";$("#foot").hidden=!CONFIG.test;drawTop()};
+/* Someone who is not signed in. A real school has no visitors, so there the first page is Sign in */
+const front=step=>{roles=[];role=page="";if(!CONFIG.test)return signIn();if(step)history.pushState({n:++depth},"","#home");home();
+ fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}}).then(r=>r.json()).then(j=>{if(!j.external?.anonymous_users&&!user&&atHome)signIn()}).catch(()=>{})};
+const goHome=()=>{if(atHome)return;if(!user)return front(true);if(!leaveOk())return;drop();history.pushState({n:++depth},"","#home");home()};
+$(".brand").addEventListener("click",e=>{if(!CONFIG.test||user&&!roles.length||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();goHome()});
+$("#test a").prepend(ic("arrow-left"));

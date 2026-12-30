@@ -10,7 +10,7 @@ const db=supabase.createClient(CONFIG.url,CONFIG.key,{auth:{storage:sessionStora
 const el=(tag,at={},...kids)=>{const e=document.createElement(tag);
  for(const[k,v]of Object.entries(at)){if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,"");else if(v!==false&&v!=null)e.setAttribute(k,v)}
  e.append(...kids.flat(9).filter(k=>k!=null&&k!==false));return e};
-const show=(title,...kids)=>{document.title=title+" | Umkhondo";drawTop();root.replaceChildren(...(user&&roles.length?newsBar():[]),...kids.flat(9).filter(Boolean));root.focus({preventScroll:true});scrollTo(0,0)};
+const show=(title,...kids)=>{document.title=title+" | Umkhondo";atHome=false;root.className="wrap";$("#foot").hidden=true;drawTop();root.replaceChildren(...(user&&roles.length?newsBar():[]),...kids.flat(9).filter(Boolean));root.focus({preventScroll:true});scrollTo(0,0)};
 let tt;const toast=t=>{$("#toast").textContent=t;clearTimeout(tt);tt=setTimeout(()=>$("#toast").textContent="",4000)};
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Johannesburg",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const longDay=d=>new Date(d+"T12:00").toLocaleDateString("en-ZA",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -27,7 +27,7 @@ const codeField=()=>field("6-digit code",{name:"code",class:"code",inputmode:"nu
 
 /* ---------- Sign in ---------- */
 let user=null,run=0;
-const signIn=()=>{roles=[];role=page="";const visit=el("div",{}),more=el("div",{});tryIt(visit,more);show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"},"Use the account your school gave you."),
+const signIn=()=>{roles=[];role=page="";show("Sign in",card(el("h1",{},"Sign in"),el("p",{class:"soft"},"Use the account your school gave you."),
  form(async f=>{const{error}=await db.auth.signInWithPassword({email:f.get("email").trim(),password:f.get("password")});
   if(!error)return start();
   if(offline(error))return problem(error);
@@ -35,15 +35,13 @@ const signIn=()=>{roles=[];role=page="";const visit=el("div",{}),more=el("div",{
   /* The same words for a wrong email and a wrong password, so nobody can find out who has an account */
   return error.status===400?"That email or password is not right.":problem(error)},"Sign in",
   field("Email",{name:"email",type:"email",autocomplete:"username"}),field("Password",{name:"password",type:"password",autocomplete:"current-password"})),
- el("p",{class:"soft small mt"},"Forgot your password? Ask your school office for a reset code."),el("p",{},el("button",{class:"lk",type:"button",onclick:()=>resetPage()},"I have a reset code")),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),visit),more)};
+ el("p",{class:"soft small mt"},"Forgot your password? Ask your school office for a reset code."),el("p",{},el("button",{class:"lk",type:"button",onclick:()=>resetPage()},"I have a reset code")),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>joinPage()},"I have a code from my school")),CONFIG.test?el("div",{class:"visit"},el("h2",{},"Just looking?"),el("p",{class:"soft"},"Explore a pretend school, without an account."),el("p",{class:"mt"},el("button",{class:"btn",type:"button",onclick:()=>front(true)},"Explore the platform"))):null))};
+const toSignIn=()=>{history.pushState({n:++depth},"","#signin");signIn()};
 
-/* Visitors: a private pretend school, with no account. The button shows only where visitors are allowed */
-const tryIt=async(box,more)=>{if(!CONFIG.test)return;try{const r=await fetch(CONFIG.url+"/auth/v1/settings",{headers:{apikey:CONFIG.key}});if(!(await r.json()).external?.anonymous_users)return}catch{return}
- const enter=async r=>{const{error}=await db.auth.signInAnonymously();
-  if(error)return error.status===429?"Many people are trying it right now. Please try again in a while.":problem(error);
-  if(r)history.replaceState(history.state,"",`#${r}-`);await start()};more.append(doors(enter));
- const f=form(()=>enter(""),"Try it without an account");f.querySelector("button").classList.add("alt");
- box.className="visit";box.append(el("h2",{},"Just looking?"),el("p",{class:"soft"},"Explore a pretend school as a principal, teacher, parent, learner and more. Other visitors cannot see what you do."),f)};
+/* Visitors: a private pretend school, with no account */
+const enter=async r=>{const{error}=await db.auth.signInAnonymously();
+ if(error)return error.status===429?"Many people are trying it right now. Please try again in a while.":problem(error);
+ history.replaceState(history.state,"",`#${r}-`);await start()};
 
 const verify=factorId=>async f=>{const code=f.get("code").replace(/\D/g,"");const{error}=await db.auth.mfa.challengeAndVerify({factorId,code});
  if(!error)return start();
@@ -61,10 +59,11 @@ const setUpCode=async old=>{
   form(verify(f.id),"Finish",codeField())))};
 
 /* The strip under the header */
-const note=()=>{$("#test").hidden=!CONFIG.test;const[b,s]=user?.is_anonymous?["Pretend school","Use invented names only. Closing this tab ends your visit."]:["Test system","Use invented people only."];$("#test b").textContent=b;$("#test span").textContent=s};
+const note=()=>{$("#test").hidden=!CONFIG.test;const[b,s]=user?.is_anonymous?["Pretend school","Invented data. Do not enter real personal details. Closing this tab ends your visit."]:["Test system","Invented data. Do not enter real personal details."];$("#test b").textContent=b;$("#test span").textContent=s;$("#kind").hidden=!CONFIG.test;$("#kind").textContent=user?.is_anonymous?"Demonstration":"Test system"};
 
 /* ---------- After signing in ---------- */
-const ROLE_TITLE={principal:"Principal",teacher:"Teacher",parent:"Parent",learner:"Learner",coach:"Coach",adviser:"Career Adviser",district:"District Official",admin:"Umkhondo Admin"};
+/* In the order of the demo */
+const ROLE_TITLE={learner:"Learner",parent:"Parent",teacher:"Teacher",coach:"Coach",principal:"Principal",district:"District Official",adviser:"Career Adviser",admin:"Umkhondo Admin"};
 let jobs=[],classes=[],family=[],kids=[],roles=[],role="",page="",ready="",fullName="";
 const tryAgain=(title,e,again)=>show(title,card(el("h1",{},"We could not open this page"),el("p",{class:"err",role:"alert"},problem(e)),el("p",{class:"mt"},el("button",{class:"btn m",type:"button",onclick:again},"Try again"))));
 /* The jobs of a district official */
@@ -74,10 +73,11 @@ let admJob="full",RULES={off:[],alerts_off:[],steps:[],att:85,avg:50,idle:60};
 const setAdmJob=j=>{admJob=j;PRETEND.admin=AJOB[j][2]};
 async function start(){const me=++run,late=()=>me!==run;
  try{const{data:{session}}=await db.auth.getSession();if(late())return;
-  out.hidden=!session;if(!session){user=null;note();return signIn()}
-  user=session.user;note();
+  if(!session){out.hidden=true;user=null;note();return location.hash==="#signin"?signIn():front()}
+  /* A visitor ends the visit from the menu, or by closing the tab */
+  user=session.user;out.hidden=!!user.is_anonymous;note();
   if(user.is_anonymous){const{error}=await db.rpc("start_trial");if(late())return;
-   if(error&&!offline(error)){user=null;await db.auth.signOut({scope:"local"});out.hidden=true;note();signIn();toast(error.hint==="trial_full"?"Many people are trying it right now. Please try again later.":"This visit has ended. You can start a new one.");return}
+   if(error&&!offline(error)){user=null;await db.auth.signOut({scope:"local"});out.hidden=true;note();front();toast(error.hint==="trial_full"?"Many people are trying it right now. Please try again later.":"This visit has ended. You can start a new one.");return}
    ok({error})}
   if(work.uid!==user.id)work={uid:user.id,key:"",was:{},now:{}};
   const[me_,j,g,own,off,adm,rl]=await Promise.all([db.from("profiles").select("full_name").eq("id",user.id).maybeSingle(),db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true),db.from("guardians").select("learner_id").eq("user_id",user.id),db.from("learners").select("id").eq("user_id",user.id),db.from("district_officials").select("district_id,job,circuit,subject").eq("user_id",user.id).eq("active",true),db.from("platform_admins").select("job").eq("user_id",user.id),db.rpc("my_rules"),loadNews()]);
@@ -93,7 +93,7 @@ async function start(){const me=++run,late=()=>me!==run;
    jobs=ok(await db.from("memberships").select("school_id,role,schools(name)").eq("user_id",user.id).eq("active",true))}
   /* A school that is switched off hides its name, and with it its pages */
   jobs=jobs.filter(x=>x.schools);
-  family=ids.length?ok(await db.from("learners").select("id,first_name,last_name,date_of_birth,school_id,enrolments(left_on,class_id,classes(name,grade,year)),schools(name)").in("id",ids)).map(k=>({...k,ward:wards.includes(k.id),self:self.includes(k.id)})).sort((a,b)=>(kidClass(a)?.classes?.grade??0)-(kidClass(b)?.classes?.grade??0)||a.first_name.localeCompare(b.first_name)):[];
+  family=ids.length?ok(await db.from("learners").select("id,first_name,last_name,date_of_birth,school_id,enrolments(left_on,class_id,classes(name,grade,year)),schools(name,times)").in("id",ids)).map(k=>({...k,ward:wards.includes(k.id),self:self.includes(k.id)})).sort((a,b)=>(kidClass(a)?.classes?.grade??0)-(kidClass(b)?.classes?.grade??0)||a.first_name.localeCompare(b.first_name)):[];
   if(late())return;const has=r=>jobs.some(x=>x.role===r);
   const can={principal:has("principal"),teacher:has("teacher"),parent:family.some(k=>k.ward),learner:family.some(k=>k.self),coach:has("coach"),adviser:has("adviser"),district:off.data.length,admin:adm.data.length};
   const all=Object.entries(ROLE_TITLE).filter(([r])=>can[r]);roles=all.filter(([r])=>!RULES.off.includes("portal|"+r));
@@ -101,12 +101,12 @@ async function start(){const me=++run,late=()=>me!==run;
   if(!roles.length&&RULES.paused.length)return show("Paused",card(el("h1",{},"Access is paused"),el("p",{},`${RULES.paused.join(" and ")} is paused on Umkhondo, so nobody can open its information. Everything is kept safe. Ask the school office for news.`)));
   if(!roles.length)return show("Welcome",card(el("h1",{},"You are signed in"),el("p",{},"Your account is not linked to a school yet, or the school is switched off. Ask the school office for a code, then choose “Use a code”."),el("div",{class:"row mt"},el("button",{class:"btn m",type:"button",onclick:()=>useCode()},"Use a code"),el("button",{class:"btn",type:"button",onclick:()=>newPassword()},"Change password"))));
   /* The address says which page. Without one: the role used last in this tab */
-  sendUse();const at=address(),keep=[at.r,role,sessionStorage.getItem("umkhondo-role")].find(r=>roles.some(x=>x[0]===r));await openRole(keep||roles[0][0],at.r===keep?at.p:"");
+  sendUse();if(location.hash==="#home")return home();const at=address(),keep=[at.r,role,sessionStorage.getItem("umkhondo-role")].find(r=>roles.some(x=>x[0]===r));await openRole(keep||(roles.find(x=>x[0]!=="learner"&&x[0]!=="parent")||roles[0])[0],at.r===keep?at.p:"");
  }catch(e){if(!late())tryAgain("Problem",e,start)}}
 /* One person can be, for example, a teacher and a parent. They look at one role at a time */
 async function openRole(r,p){const me=++run;role=r;sessionStorage.setItem("umkhondo-role",r);
- try{kids=family.filter(k=>r==="parent"?k.ward:r==="learner"?k.self:false);if(ready!==r){const c=r==="principal"||r==="teacher"?await myClasses():[];if(me!==run)return;classes=c;ready=r}
-  const open=pages();page=open.some(x=>x[0]===p)?p:open[0][0];history.replaceState({n:depth},"",`#${role}-${page}`);const t0=performance.now();await PAGE[page]();if(me+1===run)countPage(performance.now()-t0)}
+ try{kids=family.filter(k=>r==="parent"?k.ward:r==="learner"?k.self:false);if(r==="parent"&&!F.kid&&user.is_anonymous)F.kid=kids.find(k=>k.first_name==="Thabo")?.id||"";if(ready!==r){const c=r==="principal"||r==="teacher"?await myClasses():[];if(me!==run)return;classes=c;ready=r}
+  const open=pages();page=open.some(x=>x[0]===p)?p:open[0][0];history.replaceState({n:depth},"",`#${role}-${page}`);const t0=performance.now();await PAGE[page]();if(me+1===run){countPage(performance.now()-t0);ring()}}
  catch(e){if(me===run)tryAgain("Problem",e,()=>openRole(r,p))}}
 
 /* A teacher gets the classes and subjects they teach. A principal gets every class in the school */
@@ -126,10 +126,11 @@ const pagesOf=(role,all)=>{const c=all?1:classes.length,N=["notices","Notices"],
  principal:[["school",D],...(c?[["registers","Today's registers"],["register","Class register"]]:[]),["learners","Learners"],...(c?[["records","Learner records"],["subjects","Results by subject"],...(all||classes.some(x=>x.grade===12)?[["matric","Matric tracking"]]:[]),["support","Support cases"],["sport","Extramurals overview"]]:[]),["safety","Discipline and safety"],...(c?[["enrol",`${+today().slice(0,4)+1} enrolment`],["vault","Document vault"],["fees","Fees"],["marks","Mark book"],["reports","Report cards"]]:[]),["staff","Staff"],["classes","Classes"],...(c?[["cover","Cover for lessons"],T,["coverage","Curriculum coverage"]]:[]),["cpd","Staff development"],...(c?[["inbox","Concerns and queries"],["meetings","Parent meetings"]]:[]),["notices","Notices and slips"],...(c?[["engage","Parent engagement"]]:[]),["infra","Maintenance"],["assets","Assets"],["meals","Feeding scheme"],["res","Resource requests"],["fromdistrict","From the district"],...(c?[["schoolreport","One-click report"]]:[]),["access","Access log"]],
  teacher:[["home",D],...(c?[["register","Class register"],["timetable","My timetable"],["plans","Lesson plans and coverage"],["homework","Homework and quizzes"],["marks","Mark book"],["photo","Photo to marks"],["reports","Report cards"],["export","Export for SA-SAMS"],["insights","Class insights"],["records","Learner records"],["support","Learner support (SIAS)"],["extramurals","Extramurals"],["merits","Merits and concerns"],["inbox","Inbox"],["meetings","Parent meetings"]]:[]),["notices","Notices and slips"],["privacy","Privacy"]],
  parent:[["family",D],["report","Report card"],["results","Marks"],["history","School history"],["activities","Sport and activities"],["attendance","Attendance"],["documents","Document vault"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["concerns","Concerns and queries"],["meetings","Teacher meetings"],["slips","Permission slips"],["nextyear","Re-enrol or apply"],["account","Fees and orders"],["alerts","Alerts"],...(g>=7?[["careers","Career guide"]]:[]),["career","Career adviser"],...(g>=11?[["apply","University and TVET"]]:[]),N,["privacy","Privacy"]],
- learner:[["family",D],["profile","My academic profile"],["results","My marks"],["history","My school history"],["activities","Sport, badges and merits"],["attendance","My attendance"],["documents","My documents"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["goals","My goals"],...(g>=7?[["careers","Career guide"]]:[]),...(g>=12?[["cv","My CV"]]:[]),["help","Ask for help"],...(g>=11?[["apply","University and TVET"]]:[]),...(g>=7?[["career","Career adviser"]]:[]),N,["privacy","Privacy"]],
+ learner:[["family",D],["profile","My academic profile"],["results","My marks"],["history","My school history"],["activities","Sport, badges and merits"],["attendance","My attendance"],["documents","My documents"],T2,["homework","Homework and quizzes"],["books","Books and study help"],["goals","My goals"],...(g>=7?[["careers","Career guide"]]:[]),...(g>=12?[["cv","My CV"]]:[]),["help","Ask for help"],...(g>=11?[["apply","University and TVET"]]:[]),...(g>=7?[["career","Career adviser"]]:[]),["notices","All school news"],["privacy","Privacy"]],
  coach:[["teams",D],["scores","Teams and results"],N],adviser:[["guidance",D],["advised","Learners I advise"],N,["privacy","Privacy"]],district:role==="district"?districtPages(all):[],admin:adminPages()}[role]||[]};
 /* The child a parent is looking at */
-const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"kids",role:"group","aria-label":"Child"},kids.map(x=>el("button",{type:"button","aria-pressed":String(x.id===F.kid),onclick:()=>{F.kid=x.id;again()}},pic(full(x)),x.first_name))):null;
+const F={kid:""},theKid=()=>{const k=kids.find(x=>x.id===F.kid)||kids[0];F.kid=k.id;return k},kidRow=again=>kids.length>1?el("div",{class:"kids",role:"group","aria-label":"Choose learner"},kids.map(x=>kidBtn(x,x.id===F.kid,()=>{F.kid=x.id;again()}))):null,
+ kidBtn=(x,on,go)=>el("button",{type:"button","aria-pressed":String(on),onclick:go},pic(full(x)),el("span",{},x.first_name,el("span",{class:"small"},", Gr "+(kidClass(x)?.classes?.grade||"R"))));
 
 /* What is being filled in: how it was saved and how it is now. One at a time */
 let work={uid:"",key:"",was:{},now:{}};
@@ -153,7 +154,7 @@ const saver=(label,count,send,done)=>{const err=el("p",{class:"err",role:"alert"
   catch(e){if(work.key===at.key)err.textContent=e.say||"Not saved. Your changes are still on this page. "+(e.code==="42501"?"You may no longer have access to this class.":problem(e))}
   sync()}},label);
  return{sync,bar:el("div",{class:"save"},err,el("div",{class:"row"},b,n))}};
-const head=(t,s)=>el("div",{class:"hd"},el("div",{},el("h1",{},t),el("p",{},s)));
+const head=(t,s,right)=>el("div",{class:"hd"},el("div",{},el("h1",{},t),s?el("p",{},s):null),right);
 
 /* ---------- Class register ---------- */
 const R={cls:"",day:""},M={cls:"",sub:"",as:""},PAGE={};
@@ -204,7 +205,7 @@ PAGE.marks=async()=>{const me=++run,late=()=>me!==run,c=theClass(M);if(!c.subjec
   s.sync()}catch(e){if(!late())tryAgain("Marks",e,PAGE.marks)}};
 
 /* ---------- Parents and learners ---------- */
-PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k),c=now?.class_id,wd=new Date(today()+"T12:00").getDay(),off=Promise.resolve({data:[]});
+PAGE.family=async()=>{if(role==="learner")return learnerHome();const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k),c=now?.class_id,wd=new Date(today()+"T12:00").getDay(),off=Promise.resolve({data:[]});
  try{const[at,marks,ab,te,tt,hw,ns,qz]=await Promise.all([db.from("attendance").select("day,status").eq("learner_id",k.id).gte("day",today().slice(0,4)+"-01-01").order("day",{ascending:false}),
    /* released is asked for here too: a parent who also teaches the class may see marks that are not out yet, but not on this page */
    marksOf(k),
@@ -213,7 +214,7 @@ PAGE.family=async()=>{const me=++run,late=()=>me!==run,k=theKid(),now=kidClass(k
    c&&wd>0&&wd<6?db.from("timetable").select("period,subject").eq("class_id",c).eq("weekday",wd).order("period"):off,
    c?db.from("homework").select("id,subject,title,due,kind,homework_done(learner_id)").eq("class_id",c).gte("due",today()).order("due"):off,
    db.from("notices").select("id,title,body,created_at,class_id").eq("school_id",k.school_id).order("created_at",{ascending:false}).limit(20),c?db.from("quizzes").select("id,title,questions,assessments(marks(learner_id))").eq("class_id",c):off]);
-  const todo=role==="parent"?await familyTodo(k):await adviserNews(k);if(late())return;const days=ok(at),notes=ok(ab),teams=ok(te).map(x=>x.teams).filter(Boolean),plan=ok(tt).filter(x=>x.subject),due=ok(hw),work_=due.filter(x=>x.kind!=="test"&&x.kind!=="exam"&&!x.homework_done.some(d=>d.learner_id===k.id)),tests=due.filter(x=>x.kind==="test"||x.kind==="exam"),quizzes=ok(qz).filter(q=>!q.assessments?.marks.some(m=>m.learner_id===k.id)),grade=now?.classes?.grade??0,news=ok(ns).filter(x=>!x.class_id||x.class_id===c).slice(0,3),n=s=>days.filter(d=>d.status===s).length,by={};
+  const todo=await familyTodo(k);if(late())return;const days=ok(at),notes=ok(ab),teams=ok(te).map(x=>x.teams).filter(Boolean),plan=ok(tt).filter(x=>x.subject),due=ok(hw),work_=due.filter(x=>x.kind!=="test"&&x.kind!=="exam"&&!x.homework_done.some(d=>d.learner_id===k.id)),tests=due.filter(x=>x.kind==="test"||x.kind==="exam"),quizzes=ok(qz).filter(q=>!q.assessments?.marks.some(m=>m.learner_id===k.id)),grade=now?.classes?.grade??0,news=ok(ns).filter(x=>!x.class_id||x.class_id===c).slice(0,3),n=s=>days.filter(d=>d.status===s).length,by={};
   for(const m of marks)(by[m.assessments.subject]??=[]).push(m);
   /* Each subject by how much its tests count, then the average of the subjects */
   const subs=Object.keys(by).sort().map(s=>{const w=by[s].reduce((a,m)=>a+ +m.assessments.weight,0);return[s,Math.round(by[s].reduce((a,m)=>a+m.mark*m.assessments.weight,0)/w)]}),avg=subs.length?Math.round(subs.reduce((a,x)=>a+x[1],0)/subs.length):null;

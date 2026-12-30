@@ -93,7 +93,10 @@ PAGE.staff=pageOf("Staff",async(late,again)=>{const[id,name]=theSchool(),r=await
 /* ---------- Timetable: the principal fills it in, everyone else reads it ---------- */
 const TT={cls:""},WD=["Mon","Tue","Wed","Thu","Fri"];
 const kidClass=k=>k.enrolments.find(e=>!e.left_on);
-PAGE.timetable=pageOf("Timetable",async(late,again)=>{const fam=role==="parent"||role==="learner",mineOnly=role==="teacher";let ids,title,top=null,c;
+/* The week of one learner, with the times the school set */
+const famWeek=async(late,again)=>{const k=theKid(),c=kidClass(k)?.class_id,[r,soon,staff]=await Promise.all([c?db.from("timetable").select("weekday,period,subject").eq("class_id",c).neq("subject",""):{data:[]},comingUp(k),staffOf(k)]);if(late())return;const at=Object.fromEntries(ok(r).map(x=>[x.weekday+"|"+x.period,x.subject])),n=Math.max(0,...r.data.map(x=>x.period)),times=k.schools?.times||[],wd=new Date(today()+"T12:00").getDay(),t=hhmm(),cur=times.findLastIndex((x,i)=>i<n&&x<=t)+1;
+ show("Timetable and calendar",mineHead("Timetable and calendar",k,again),el("div",{class:"g2"},panel("My week",n?el("div",{class:"tw"},el("table",{class:"tt"},el("thead",{},el("tr",{},el("th",{}),WD.map(d=>el("th",{},d.slice(0,3))))),el("tbody",{},Array.from({length:n},(_,i)=>el("tr",{},el("th",{},times[i]||String(i+1)),WD.map((_,d)=>{const s=at[`${d+1}|${i+1}`];return el("td",{class:d+1===wd&&i+1===cur?"now":""},s?[short(s),el("br"),el("span",{class:"small soft"},staff(s).split(" ").at(-1))]:"")})))))):none("The timetable has not been filled in yet.")),comingPanel(soon)))};
+PAGE.timetable=pageOf("Timetable",async(late,again)=>{if(isFam())return famWeek(late,again);const fam=false,mineOnly=role==="teacher";let ids,title,top=null,c;
  if(fam){const k=theKid();ids=[kidClass(k)?.class_id].filter(Boolean);title=full(k);top=kidRow(again)}
  else if(mineOnly){ids=classes.map(x=>x.id);title="My week"}
  else{c=theClass(TT);ids=[c.id];title="Grade "+c.name;top=el("div",{class:"row mb tools"},pickOne("Class",TT,"cls",classes.map(x=>[x.id,"Grade "+x.name]),again))}
@@ -104,17 +107,21 @@ PAGE.timetable=pageOf("Timetable",async(late,again)=>{const fam=role==="parent"|
   cell=k=>el("input",{class:"in",list:"subjects",maxlength:60,"aria-label":`${WD[k[0]-1]}, period ${k[2]}`,value:work.now[k]??"",oninput:e=>{work.now[k]=e.target.value;s.sync()}})}
  const ps=c?8:Math.max(0,...Object.keys(at).map(k=>+k[2]));
  show("Timetable",head(fam?"Timetable and calendar":mineOnly?"My timetable":"Timetable",title),top,build,c?el("datalist",{id:"subjects"},c.subjects.map(x=>el("option",{value:x}))):null,
-  panel("",ps?el("div",{class:"tt"+(c?" ed":"")},table(["",...WD],Array.from({length:ps},(_,i)=>[el("b",{},String(i+1)),...WD.map((_,d)=>cell(`${d+1}|${i+1}`))]))):none("The timetable has not been filled in yet."),s?.bar),soon?comingPanel(soon):null);
+  panel("",c&&role==="principal"?timesPart(c.school_id,again):null,ps?el("div",{class:"tt"+(c?" ed":"")},table(["",...WD],Array.from({length:ps},(_,i)=>[el("b",{},String(i+1)),...WD.map((_,d)=>cell(`${d+1}|${i+1}`))]))):none("The timetable has not been filled in yet."),s?.bar),soon?comingPanel(soon):null);
  s?.sync()});
 
+/* The principal says when each period starts. Families and teachers see the time instead of a number */
+const timesPart=(id,again)=>{const box_=el("p",{class:"mb"},small("Times of the lessons",async()=>{const{data,error}=await db.from("schools").select("times").eq("id",id).single();if(error)return toast(dbErr(error));const now=data.times;
+ ask("Times of the lessons",async f=>{const l=Array.from({length:8},(_,i)=>v(f,"t"+i)),n=l.findLastIndex(Boolean)+1;if(l.slice(0,n).some(x=>!x))return"Fill in every period up to the last one.";if(l.slice(1,n).some((x,i)=>x<=l[i]))return"Each period must start later than the one before.";const{error:e}=await db.rpc("set_times",{p_school:id,p_times:l.slice(0,n)});if(!e)for(const k of family)if(k.school_id===id&&k.schools)k.schools.times=l.slice(0,n);return e},"Save","Saved. Learners and parents see the times",again,el("p",{class:"soft"},"When does each period start? Leave the ones you do not use empty."),Array.from({length:8},(_,i)=>el("label",{class:"l"},"Period "+(i+1),el("input",{type:"time",name:"t"+i,value:now[i]||""}))))}));return box_};
+
 /* ---------- Notices ---------- */
-PAGE.notices=pageOf("Notices",async(late,again)=>{const r=await db.from("notices").select("id,title,body,day,created_at,created_by,class_id,school_id,classes(name),schools(name)").order("created_at",{ascending:false}).limit(60);const slips=role==="teacher"||role==="principal"?await slipPart(again):null;if(late())return;
+PAGE.notices=pageOf("Notices",async(late,again)=>{const r=await db.from("notices").select("id,title,body,day,place,created_at,created_by,class_id,school_id,classes(name),schools(name)").order("created_at",{ascending:false}).limit(60);const slips=role==="teacher"||role==="principal"?await slipPart(again):null;if(late())return;
  const fam=role==="parent"||role==="learner",kidIn=new Set(kids.map(k=>kidClass(k)?.class_id)),sch=new Set(fam?kids.map(k=>k.school_id):jobs.filter(j=>j.role===role).map(j=>j.school_id));
  const ns=ok(r).filter(n=>sch.has(n.school_id)&&(!n.class_id||(fam?kidIn.has(n.class_id):true)));
  const to=role==="principal"?[["","The whole school"],...classes.filter(c=>c.school_id===theSchool()[0]).map(c=>[c.id,"Grade "+c.name])]:role==="teacher"?classes.map(c=>[c.id,"Grade "+c.name]):[];
- show("Notices",head(slips?"Notices and slips":"Notices","The newest first"),role==="principal"?schoolRow(again):null,
-  to.length?adder("Write a notice",f=>{const c=v(f,"to")||null;return db.from("notices").insert({class_id:c,school_id:c?classes.find(x=>x.id===c).school_id:theSchool()[0],title:v(f,"title"),body:v(f,"body"),day:v(f,"day")||null})},again,pick("For","to",to),field("Heading",{name:"title",maxlength:120,...TX}),area("Message",{name:"body",maxlength:2000}),el("label",{class:"l"},"Day of the event, to show it in the calendar (optional)",el("input",{name:"day",type:"date"}))):null,
-  slips,panel(slips?"Notices":"",ns.length?ns.map(n=>el("article",{class:"it"},el("div",{class:"row bt"},el("h2",{},n.title),el("span",{class:"tag"},n.classes?"Grade "+n.classes.name:"Whole school")),el("p",{class:"soft small"},`${n.schools?.name??""}. ${longDay(n.created_at.slice(0,10))}`),n.day?el("p",{class:"mt"},tag("On "+longDay(n.day),"w")):null,n.body?el("p",{class:"mt pre"},n.body):null,
+ show("Notices",head(slips?"Notices and slips":role==="learner"?"All school news":"Notices","The newest first"),role==="principal"?schoolRow(again):null,
+  to.length?adder("Write a notice",f=>{const c=v(f,"to")||null;return db.from("notices").insert({class_id:c,school_id:c?classes.find(x=>x.id===c).school_id:theSchool()[0],title:v(f,"title"),body:v(f,"body"),day:v(f,"day")||null,place:v(f,"place")})},again,pick("For","to",to),field("Heading",{name:"title",maxlength:120,...TX}),area("Message",{name:"body",maxlength:2000}),el("label",{class:"l"},"Day of the event, to show it in the calendar (optional)",el("input",{name:"day",type:"date"})),el("label",{class:"l"},"Time and place of the event (optional)",el("input",{name:"place",maxlength:120,placeholder:"17:00, school hall"}))):null,
+  slips,panel(slips?"Notices":"",ns.length?ns.map(n=>el("article",{class:"it"},el("div",{class:"row bt"},el("h2",{},n.title),el("span",{class:"tag"},n.classes?"Grade "+n.classes.name:"Whole school")),el("p",{class:"soft small"},`${n.schools?.name??""}. ${longDay(n.created_at.slice(0,10))}`),n.day?el("p",{class:"mt"},tag("On "+longDay(n.day)+(n.place?", "+n.place:""),"w")):null,n.body?el("p",{class:"mt pre"},n.body):null,
    role==="principal"||(role==="teacher"&&n.created_by===user.id)?el("p",{class:"mt"},act("Remove",()=>db.from("notices").delete().eq("id",n.id).select("id"),"Removed",again,"Remove this notice for everyone?")):null)):none("No notices yet.")))});
 
 /* ---------- Homework ---------- */
@@ -134,7 +141,7 @@ const absencePart=(k,notes,again,at)=>panel("Report an absence",notes.map(n=>lin
   const{error}=await db.from("absence_notes").insert({learner_id:k.id,school_id:k.school_id,from_day:a,to_day:b,reason:v(f,"reason")});if(error)return dbErr(error);toast("The teacher can see this now");await again()},"Send",field("First day away",{name:"from",type:"date",value:today(),min:addDays(today(),-14)}),el("label",{class:"l"},"Last day away",el("input",{name:"to",type:"date",value:today()})),field("Reason, in a few words",{name:"reason",maxlength:300,...TX}))));
 
 /* ---------- Career guidance ---------- */
-const ST={planning:"Planning",sent:"Sent",accepted:"Accepted",declined:"Declined"};
+const ST={planning:"Planning",sent:"Submitted",accepted:"Offer received",declined:"Unsuccessful"};
 const closes=d=>d?`Closes ${longDay(d)}`:"No closing date";
 
 /* ---------- Joining with a code ---------- */
