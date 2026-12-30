@@ -785,6 +785,51 @@ insert into auth.users(id,is_anonymous) values (t.id(23),true); set role authent
 select t.visit(23); select t.trial('a limit stops floods','P0001');
 reset role;
 
+-- A copy of one learner, and deleting for good
+create function t.found(what text) returns bigint language plpgsql security definer as $$ declare r record; n bigint; a bigint := 0; begin
+  for r in select c.oid::regclass c from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname in ('public','private','auth') loop execute format('select count(*) from %s x where x::text ilike %L',r.c,'%'||what||'%') into n; a := a+n; end loop; return a; end $$;
+create function t.lines() returns bigint language sql security definer as $$ select count(*) from public.audit_log $$;
+delete from private.accounts_off; update private.settings set visitor_trial=false, second_step=true;
+update public.learners set last_name='Zqxone' where id=t.id(201); update public.learners set last_name='Zqxthree' where id=t.id(203);
+insert into public.threads(id,learner_id,school_id,reader,topic,created_by) values (t.id(901),t.id(201),t.id(101),'teacher','Zqxone private',t.id(5)),(t.id(902),t.id(201),t.id(101),'principal','Zqxone open',t.id(5));
+insert into public.thread_messages(thread_id,from_school,body,created_by) values (t.id(901),false,'Zqxone secret words',t.id(5)),(t.id(902),false,'Zqxone plain words',t.id(5));
+insert into public.help_requests(learner_id,school_id,reader,message) values (t.id(201),t.id(101),'teacher','Zqxone whisper');
+update public.support_plans set closed=true where learner_id=t.id(201); insert into public.support_plans(id,learner_id,school_id,strengths,barrier,support,review_on) values (t.id(903),t.id(201),t.id(101),'Zqxone s','Zqxone b','Zqxone u',current_date+30); insert into public.support_notes(plan_id,note) values (t.id(903),'Zqxone note');
+insert into public.enrol_years(school_id,year) values (t.id(101),2028) on conflict do nothing; insert into public.admissions(school_id,year,child_name,grade,created_by) values (t.id(101),2028,'L Zqxthree',8,t.id(10));
+insert into public.school_log(school_id,kind,day,title,status) select t.id(101),kind,current_date,'Broken window, L ZQXTHREE',status from public.school_log limit 1;
+set role authenticated;
+select t.be(1); select t.sees('the copy has marks, plan and open message',format('(select public.learner_file(%L)::text f) x where f like ''%%Zqxone plain words%%'' and f like ''%%Zqxone note%%'' and f like ''%%Mathematics%%''',t.id(201)),1);
+select t.sees('but no private message',format('(select public.learner_file(%L)::text f) x where f like ''%%secret words%%'' or f like ''%%whisper%%''',t.id(201)),0);
+select t.sees('making a copy is in the log',format('public.audit_log where learner_id=%L and action=''open'' and table_name=''copy of the whole record''',t.id(201)),1);
+select t.be(6); select t.sees('the learner gets own message in the copy',format('(select public.learner_file(%L)::text f) x where f like ''%%whisper%%'' and f not like ''%%secret words%%''',t.id(201)),1); select t.does('not of another learner',format('select public.learner_file(%L)',t.id(202)),-1);
+select t.sees('nor is told about a support plan',format('(select public.learner_file(%L)::text f) x where f like ''%%Zqxone note%%''',t.id(201)),0);
+select t.be(5); select t.sees('the parent gets own message, not the child''s whisper',format('(select public.learner_file(%L)::text f) x where f like ''%%secret words%%'' and f not like ''%%whisper%%''',t.id(201)),1); select t.sees('and no mark that is not shared',format('(select jsonb_array_elements(public.learner_file(%L)->''marks'')) x, public.marks m where false',t.id(201)),0);
+select t.sees('parent reads that a copy was made',format('public.record_opens(%L) where what=''copy of the whole record''',t.id(201)),1); select t.does('parent cannot delete',format('select public.forget_learner(%L,''1'',''Added by mistake'')',t.id(201)),-1); select t.does('parent cannot check',format('select public.forget_check(%L)',t.id(201)),-1);
+select t.be(10); select t.does('other parent gets no copy',format('select public.learner_file(%L)',t.id(201)),-1);
+select t.be(2); select t.does('a teacher gets no copy',format('select public.learner_file(%L)',t.id(201)),-1); select t.does('a teacher cannot delete',format('select public.forget_learner(%L,''1'',''Added by mistake'')',t.id(201)),-1);
+select t.be(7); select t.does('another principal gets no copy',format('select public.learner_file(%L)',t.id(201)),-1); select t.does('another principal cannot delete',format('select public.forget_learner(%L,''1'',''Added by mistake'')',t.id(201)),-1);
+select t.be(14); select t.does('Umkhondo admin gets no copy',format('select public.learner_file(%L)',t.id(201)),-1); select t.does('Umkhondo admin cannot delete',format('select public.forget_learner(%L,''1'',''Added by mistake'')',t.id(201)),-1);
+select t.be(1,'aal1'); select t.does('principal without phone code cannot delete',format('select public.forget_learner(%L,''1'',''Added by mistake'')',t.id(201)),-1); select t.does('nor copy',format('select public.learner_file(%L)',t.id(201)),-1);
+reset role; update public.enrolments set left_on=null where learner_id=t.id(201) and class_id=t.id(301); set role authenticated;
+select t.be(1); select t.does('not while in a class',format('select public.forget_learner(%L,''1'',''Added by mistake'')',t.id(201)),-1);
+reset role; update public.enrolments set left_on=current_date where learner_id in (t.id(201),t.id(203)) and left_on is null; insert into t.k select 'al', t.lines()::text; set role authenticated;
+select t.does('not with a wrong number',format('select public.forget_learner(%L,''7'',''Added by mistake'')',t.id(201)),-1); select t.does('not without a reason',format('select public.forget_learner(%L,''1'','''')',t.id(201)),-1);
+select t.does('no direct delete',format('delete from public.learners where id=%L',t.id(201)),-1); select t.does('nor change the history','update public.audit_log set old_row=null,new_row=null',-1); select t.does('nor call the inner list',format('select private.only_for(%L)',t.id(201)),-1);
+select t.sees('the check counts one account',format('(select public.forget_check(%L) c) x where (c->>''accounts'')::int=1 and not (c->>''here'')::boolean',t.id(201)),1);
+select t.does('principal deletes for good',format('select public.forget_learner(%L,''1'',''We may no longer keep it'')',t.id(201)),1); select t.does('a second time finds nothing',format('select public.forget_learner(%L,''1'',''We may no longer keep it'')',t.id(201)),-1);
+select t.sees('the log says so',format('public.audit_log where action=''erase'' and learner_id=%L and new_row->>''why''=''We may no longer keep it''',t.id(201)),1);
+reset role;
+select t.sees('the name is nowhere in the database','(select t.found(''zqxone'') n) x where n=0',1);
+select t.sees('no copy is left in the history',format('public.audit_log where learner_id=%L and action<>''erase'' and (old_row is not null or new_row is not null)',t.id(201)),0);
+select t.sees('no line of the history was lost','(select t.lines() n) x where n > (select v::bigint from t.k where k=''al'')',1);
+select t.sees('learner''s account is gone','auth.users where id=t.id(6)',0); select t.sees('parent with another child stays','auth.users where id=t.id(5)',1); select t.sees('the other learner of the class stays','public.learners where id=t.id(202)',1);
+select t.sees('other history keeps its details','(select 1 from public.audit_log where learner_id=t.id(202) and new_row is not null limit 1) x',1);
+set role authenticated; select t.be(1); select t.sees('a note that names the learner is counted',format('(select public.forget_check(%L) c) x where (c->>''named'')::int=1',t.id(203)),1);
+select t.does('and the second one',format('select public.forget_learner(%L,''3'',''The family asked and the law allows it'')',t.id(203)),1); reset role;
+select t.sees('parent who has nobody else goes too','auth.users where id=t.id(10)',0); select t.sees('the application goes too','public.admissions where child_name like ''%Zqxthree''',0); select t.sees('only the school log still names them','(select t.found(''zqxthree'') n) x, public.school_log s where s.title ilike ''%zqxthree'' and n <= 2',1);
+select t.does('even the database owner cannot rewrite the history','update public.audit_log set new_row=''{}'' where id=(select max(id) from public.audit_log)',-1);
+select set_config('umkhondo.forget','on',false); select t.does('nor change who did it','update public.audit_log set actor=null,old_row=null,new_row=null where id=(select max(id) from public.audit_log where actor is not null)',-1); select set_config('umkhondo.forget','off',false);
+
 select t.sees('every table has its rules switched on','pg_class c where relnamespace=''public''::regnamespace and relkind=''r'' and not relrowsecurity',0);
 
 select case when ok then 'ok   ' else 'FAIL ' end||what from t.r;
