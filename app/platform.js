@@ -35,7 +35,9 @@ PAGE.admin=pageOf("Umkhondo Admin",async(late,again)=>{const get=(on,q)=>on?q():
    isA("sec")?panel("Latest activity",logLines(ok(lg)).map(l=>line(l[2],`${l[0]}, ${l[1]}`)),ok(lg).length?null:none("Nothing yet.")):null))});
 
 /* ---------- Monitoring ---------- */
-const pingAll=async box_=>{box_.replaceChildren(none("Checking…"));const t=async(n,f)=>{const a=performance.now();let good=false;try{good=await f()}catch{}return[n,good,Math.round(performance.now()-a)]},fn=n=>async()=>(await fetch(CONFIG.url+"/functions/v1/"+n,{method:"OPTIONS"})).status<400,
+const pingAll=async box_=>{box_.replaceChildren(none("Checking…"));const t=async(n,f)=>{const a=performance.now();let good=false;try{good=await f()}catch{}return[n,good,Math.round(performance.now()-a)]},
+ /* An empty question changes nothing. The service answers "400, something is missing", so it is awake */
+ fn=n=>async()=>(await fetch(CONFIG.url+"/functions/v1/"+n,{method:"POST",headers:{"content-type":"application/json",apikey:CONFIG.key},body:"{}"})).status===400,
  r=await Promise.all([t("Database",async()=>!(await db.rpc("my_rules")).error),t("Sign-in",async()=>(await fetch(CONFIG.url+"/auth/v1/health",{headers:{apikey:CONFIG.key}})).ok),t("New accounts with a code",fn("join")),t("New passwords with a code",fn("reset"))]);
  box_.replaceChildren(...r.map(([n,g,ms])=>line(n,g?`Answered in ${(ms/1000).toFixed(1)} s`:"No answer",tag(g?"Working":"Not working",g?"g":"b"))))};
 PAGE.monitor=pageOf("Monitoring",async(late,again)=>{const[h,m]=await Promise.all([db.rpc("admin_health"),db.from("maintenance").select("id,title,day,hours,done").order("day",{ascending:false}).limit(20)]);if(late())return;const x=ok(h),ps=x.pages.filter(p=>p.opens),slow=Math.max(3,...ps.map(p=>+p.secs)),box_=el("div",{}),boss=isA();
