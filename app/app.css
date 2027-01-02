@@ -7,18 +7,18 @@ main:focus{outline:none}[hidden]{display:none!important}
 .steps{margin:.8rem 0;padding-left:1.2rem}.steps li{margin:.35rem 0}
 .tools{align-items:end}.tools label{display:grid;gap:.25rem;font-weight:600}.tools .in{width:auto}
 .save{position:sticky;bottom:0;background:#fff;padding:.8rem 0}
-.reg .no{width:2.5rem;color:var(--soft)}
 @media(max-width:760px){.reg .no{display:none}.reg .seg{flex-wrap:nowrap}}
 summary{cursor:pointer;min-height:32px}
 .visit{margin-top:1.4rem;padding-top:1.2rem;border-top:1px solid #dcdcdc}.visit h2{margin-bottom:.3rem}.visit .alt{background:#fff;color:var(--blue);border:1px solid var(--blue)}
 .fit{width:auto!important}.pre{white-space:pre-line;overflow-wrap:anywhere}.told{color:var(--ord);font-weight:600}
 summary{color:var(--blue);font-weight:600;padding:.2rem 0}details form{margin-top:.8rem}.it h2{font-size:1.15rem}
-.tt table{min-width:620px}.tt.ed table{min-width:860px}.tt td{vertical-align:top}.tt .in{padding:.3rem .45rem}
+.tt table{min-width:620px}.tt.ed table{min-width:860px}.tt.ed td{vertical-align:top}
+.door.rw{flex-direction:row;align-items:center;padding:.7rem 1rem;gap:.8rem}.door.rw>span{padding:0}.door.rw b{font-size:1.05rem}
+.tt .in{padding:.3rem .45rem}
 .it.f>.wide{flex:1 1 100%}
 /* ---------- The design, on top of shared.css and demo.css ---------- */
 #roles{display:contents}
 .per{display:flex;gap:.7rem;align-items:center}
-.reg .pic{width:38px;height:38px}
 .kids{margin-bottom:1.1rem}.band .kids{margin:1rem 0 0}
 .kids>button{border-color:var(--line);background:#fff}.kids>button[aria-pressed=true]{border-color:var(--p);background:var(--p);color:var(--pi)}
 .hd .kids{margin:0}.hd .kids>button{background:none}.hd .kids>button[aria-pressed=true]{background:#fff;color:var(--ink)}.band .kids>button{border-color:currentColor;background:none}.band .kids>button[aria-pressed=true]{border-color:#fff;background:#fff;color:var(--ink)}
@@ -61,3 +61,4 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:.4rem}fieldset+fieldset{ma
 @media(max-width:760px){.band .kids .pic{display:inline-grid}}
 .strip .at-tvet{object-position:50% 8%}
 .row.end{align-items:end}.g2.flat{margin:0}
+.phimg{display:block;max-width:100%;border-radius:12px;margin-top:1rem}

@@ -109,8 +109,6 @@ PAGE.cover=pageOf("Cover for lessons",async(late,again)=>{const[id]=theSchool(),
   el("details",{class:"p"},el("summary",{},el("b",{},"Record that someone is away")),today_),
   ls.length?ls.map(l=>panel(`${l.person} is away: ${l.reason.toLowerCase()}`,l.covers.length?[...l.covers].sort((a,b)=>a.period-b.period||a.class_name.localeCompare(b.class_name)).map(row):none("No lessons to cover."),el("div",{class:"row mt"},l.covers.some(c=>!c.cover_user&&!c.cover_name)&&ts.length?small("Fill every gap",async e=>{e.target.disabled=true;try{await fill(l)}catch(x){toast(dbErr(x))}await again()},"btn m"):null,act("Remove",()=>db.from("staff_leave").delete().eq("id",l.id).select("id"),"Removed",again,"Remove this, with its cover?")))):panel("",none("Nobody is away on this day.")),
   el("p",{class:"soft small"},"The teacher who covers sees the lesson on their dashboard, but not why the other teacher is away."))});
-/* For the teacher who helps out */
-const myCover=async()=>{const r=ok(await db.from("covers").select("period,class_name,subject").eq("cover_user",user.id).eq("day",today()).order("period"));return r.length?panel("You are covering today",r.map(x=>line(`Period ${x.period}: Grade ${x.class_name}`,x.subject))):null};
 
 /* ---------- Timetable: clashes, and a week that builds itself ---------- */
 const WDN=["Monday","Tuesday","Wednesday","Thursday","Friday"];

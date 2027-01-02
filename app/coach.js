@@ -63,7 +63,5 @@ PAGE.scores=pageOf("Teams and results",async(late,again)=>{const[id]=theSchool()
   el("p",{},act("Delete this team",()=>db.from("teams").delete().eq("id",t.id).select("id"),"Deleted",again,`Delete ${t.name}, with its practices and results?`)));
  sync()});
 
-/* ---------- What a teacher sees on the dashboard ---------- */
-const sportLines=rows=>rows.map(x=>el("div",{class:"line"},el("b",{},hm(x.starts)||"Sport"),el("div",{},`${x.team}, ${x.kind}${x.note?": "+x.note:""}: ${x.names}`,x.off?[" ",tag("Called off","b")]:x.reminded?[" ",tag("Parents reminded","g")]:null)));
 /* Reminders of today, for the learner's dashboard */
 const coachNews=async k=>ok(await db.from("team_members").select("teams(name,team_reminders(day,what))").eq("learner_id",k.id).eq("teams.team_reminders.day",today())).flatMap(x=>(x.teams?.team_reminders||[]).map(r=>line("Reminder from the coach",`${x.teams.name} ${r.what}`)));

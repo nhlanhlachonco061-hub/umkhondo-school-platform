@@ -740,6 +740,23 @@ select t.be(14); select t.does('admin sets the numbers','select public.set_numbe
 reset role;
 select t.does('the admin log cannot be changed','update private.admin_log set what=''x''',-1); select t.does('nor emptied','delete from private.admin_log',-1);
 
+-- The Teacher portal as in the demo: 2 class teacher of 9B, 3 English 9B, 4 teacher 12A, 5 parent of L1, 7 principal B
+reset role; insert into public.teams(id,school_id,coach_id,leader,name) values (t.id(961),t.id(101),null,'Mrs Leader','Choir'),(t.id(962),t.id(102),null,'','Other school team');
+set role authenticated; select t.be(3);
+select t.sees('one list with both learners','public.class_book(array[t.id(301)],''2026-07-01'')',2); select t.sees('a subject teacher gets only own subjects','public.class_book(array[t.id(301)],''2026-07-01'') where marks ? ''Mathematics''',0);
+select t.sees('the teams of the school, with the name of the leader','public.school_teams(t.id(101)) where id=t.id(961) and coach=''Mrs Leader'' and cardinality(learners)=0',1); select t.sees('no teams of another school','public.school_teams(t.id(102))',0);
+select t.does('teacher adds own learner to a team',format('select public.join_team(%L,%L)',t.id(961),t.id(201)),1); select t.does('twice is harmless',format('select public.join_team(%L,%L)',t.id(961),t.id(201)),1); select t.sees('once in the team','public.school_teams(t.id(101)) where id=t.id(961) and learners=array[t.id(201)]',1);
+select t.does('not a learner of another class',format('select public.join_team(%L,%L)',t.id(961),t.id(203)),-1); select t.does('not to a team of another school',format('select public.join_team(%L,%L)',t.id(962),t.id(202)),-1);
+select t.does('teacher gives a merit',format('insert into public.awards(learner_id,school_id,kind,title,grade,points) values (%L,%L,''merit'',''Signed by the server'',9,5)',t.id(201),t.id(101)),1); select t.sees('the server writes the name','public.awards where title=''Signed by the server'' and writer=''Person 3''',1);
+select t.does('nobody types another name',format('insert into public.awards(learner_id,school_id,kind,title,grade,writer) values (%L,%L,''merit'',''X'',9,''Someone else'')',t.id(202),t.id(101)),-1); select t.does('nor changes it','update public.awards set writer=''Someone else''',-1);
+select t.does('notes with a lesson plan','update public.lesson_plans set notes=''Bring the cards'' where subject=''English''',1);
+select t.does('the list behind it is closed','select private.fill_trial_classes(t.id(101))',-1);
+select t.be(2); select t.sees('a class teacher gets every subject','public.class_book(array[t.id(301)],''2026-07-01'') where marks ? ''Mathematics'' and marks ? ''English''',1); select t.sees('own work is counted','(select public.my_work(''2026-01-01'',3) j) x where (j->>''registers'')::int>=1',1);
+select t.be(4); select t.sees('a teacher of another class gets nothing','public.class_book(array[t.id(301)],''2026-07-01'')',0); select t.does('and adds nobody',format('select public.join_team(%L,%L)',t.id(961),t.id(201)),-1);
+select t.be(5); select t.sees('a parent gets no list and no teams','(select learner_id from public.class_book(array[t.id(301)],''2026-07-01'') union all select id from public.school_teams(t.id(101))) x',0); select t.does('a parent adds nobody',format('select public.join_team(%L,%L)',t.id(961),t.id(201)),-1);
+select t.be(7); select t.sees('another principal gets nothing','(select learner_id from public.class_book(array[t.id(301)],''2026-07-01'') union all select id from public.school_teams(t.id(101))) x',0);
+reset role; delete from public.teams where id in (t.id(961),t.id(962)); delete from public.awards where title='Signed by the server';
+
 -- Visitors trying the platform
 reset role;
 insert into auth.users(id,is_anonymous) values (t.id(21),true),(t.id(22),true);
@@ -755,9 +772,9 @@ select t.visit(8,false); select t.trial('a normal account cannot start a trial',
 select t.visit(21); select t.trial('visitor starts a trial','started'); select t.trial('asking twice is harmless','started');
 select t.sees('visitor has a district of three schools','public.schools',3);
 select t.sees('visitor sees the 24 learners of their own school','public.learners',24);
-select t.does('visitor saves a mark','update public.marks set mark=99 where learner_id in (select learner_id from public.guardians) and assessment_id in (select id from public.assessments where term=1 and subject=''Mathematics'')',4);
-select t.sees('visitor gets a history of 25 years','public.past_years',25);
-select t.sees('visitor gets lesson plans, a message and a slip','(select id from public.lesson_plans union all select id from public.threads union all select id from public.slips) x',24);
+select t.does('visitor saves a mark','update public.marks set mark=99 where learner_id in (select learner_id from public.guardians) and assessment_id in (select id from public.assessments where term=1 and subject=''Mathematics'')',7);
+select t.sees('visitor gets a history of 200 years','public.past_years',200);
+select t.sees('visitor gets lesson plans, a message and a slip','(select id from public.lesson_plans union all select id from public.threads union all select id from public.slips) x',25);
 select t.sees('visitor gets logs, applications and circulars','(select id from public.school_log union all select id from public.admissions union all select id from public.circulars) x',20);
 select t.sees('visitor gets class averages','(select id from public.classes where name=''9B'') c, public.class_averages(c.id,2)',9);
 select t.sees('visitor gets three quizzes','public.quizzes',3);

@@ -47,19 +47,6 @@ PAGE.school=pageOf("Dashboard",async(late,again)=>{const[id,name]=theSchool(),id
    checkIn(h),
    acts.length?panel("From the district",acts.map(x=>line(x.title,`${x.person?x.person+". ":""}By ${longDay(x.due)}${x.outcome?". "+x.outcome:""}`,x.done_on?el("span",{class:"tag g"},"Done"):act("Mark as done",()=>db.from("district_actions").update({done_on:today()}).eq("id",x.id).select("id"),"Marked as done",again)))):null))});
 
-/* ---------- Teacher ---------- */
-PAGE.home=pageOf("Dashboard",async(late,again)=>{const ids=classes.map(c=>c.id),wd=new Date(today()+"T12:00").getDay(),sch=[...new Set(jobs.filter(j=>j.role==="teacher").map(j=>j.schools.name))].join(", "),top=band(myName(),greet(),`${longDay(today())}. ${sch}`);
- if(!ids.length)return show("Dashboard",top,panel("Your classes",none("You are not linked to a class yet. Ask the principal to add you under Classes.")));
- const[a,b,c,d,lp,th,sp]=await Promise.all([db.from("attendance").select("class_id").eq("day",today()).in("class_id",ids),db.from("absence_notes").select("learner_id,reason,learners(first_name,last_name,enrolments(class_id,left_on))").lte("from_day",today()).gte("to_day",today()),db.from("timetable").select("class_id,period,subject").in("class_id",ids).eq("weekday",wd),db.rpc("class_health",{p_classes:ids}),plansOf(),threadsQ(),db.rpc("practices_today",{p_classes:ids})]);
- if(late())return;const got=new Set(ok(a).map(x=>x.class_id)),nm=i=>classes.find(c=>c.id===i),told=ok(b).map(x=>({...x,cls:x.learners?.enrolments.find(e=>!e.left_on&&ids.includes(e.class_id))?.class_id})).filter(x=>x.cls),plan=ok(c).filter(x=>x.subject&&nm(x.class_id)?.subjects.includes(x.subject)).sort((x,y)=>x.period-y.period),h=ok(d),help=await helpPart(again),cov=await myCover(),wait=myThreads(ok(th)).filter(t=>t.waits).length,ready_=pairList().map(([p,t])=>[t,lp.find(x=>x.class_id+"|"+x.subject===p&&!x.done)]).filter(x=>x[1]);if(late())return;
- const reg=i=>el("button",{class:"btn s",type:"button",onclick:()=>{R.cls=i;R.day=today();nav(role,"register")}},"Register");
- show("Dashboard",top,quick(["register","Take register"],["photo","Photo to marks"],["plans","Lesson plans"],["marks","Mark book"],["inbox",wait?`Inbox (${wait})`:"Inbox"],["notices","Send notice"]),
-  el("div",{class:"stats"},tile(`${ids.filter(i=>got.has(i)).length}/${ids.length}`,"Registers done today","register","Open register",ids.some(i=>!got.has(i))),tile(String(told.length),"Absences reported by parents",jump("told"),"See who"),tile(String(h.count),"Learners to check in with",jump("check"),"See who"),tile(pct(h.average),"Average mark","marks","See the mark book")),
-  help,cov,el("div",{class:"g2"},panel("My plan for today",plan.length?plan.map(x=>el("div",{class:"line"},el("b",{},String(x.period)),el("div",{class:"row bt"},el("span",{},`Grade ${nm(x.class_id).name}, ${x.subject}`),reg(x.class_id)))):none(wd===0||wd===6?"No lessons today. It is the weekend.":"No lessons are on the timetable for today."),sportLines(ok(sp))),
-   panel("Get ready for",ready_.length?ready_.slice(0,6).map(([t,x])=>el("div",{class:"it"},el("b",{},x.topic),el("div",{class:"soft small"},`${t}, week ${x.week}`),x.prepare?el("p",{class:"pre small mt"},x.prepare):null)):[none("Your next topics show here."),el("p",{class:"mt"},el("button",{class:"btn s",type:"button",onclick:()=>nav(role,"plans")},"Add lesson plans"))]),
-   el("section",{class:"p",id:"told"},el("h2",{},"Away today, says the parent"),told.length?told.map(x=>person(full(x.learners),full(x.learners),`Grade ${nm(x.cls).name}. ${x.reason}`,reg(x.cls))):none("No messages from parents for today.")),
-   el("div",{id:"check"},checkIn(h))))});
-
 const Q={q:""};
 PAGE.learners=pageOf("Learners",async(late,again)=>{const[id,name]=theSchool(),q=Q.q.replace(/[^\p{L}\p{N} '\-]/gu,"").trim();
  let r=db.from("learners").select("id,first_name,last_name,admission_no,user_id,enrolments(class_id,left_on),guardians(user_id,profiles(full_name))",{count:"exact"}).eq("school_id",id).order("last_name").order("first_name").limit(100);
@@ -125,14 +112,7 @@ PAGE.notices=pageOf("Notices",async(late,again)=>{if(role==="parent")return famN
   slips,panel(slips?"Notices":"",ns.length?ns.map(n=>el("article",{class:"it"},el("div",{class:"row bt"},el("h2",{},n.title),el("span",{class:"tag"},n.classes?"Grade "+n.classes.name:"Whole school")),el("p",{class:"soft small"},`${n.schools?.name??""}. ${longDay(n.created_at.slice(0,10))}`),n.day?el("p",{class:"mt"},tag("On "+longDay(n.day)+(n.place?", "+n.place:""),"w")):null,n.body?el("p",{class:"mt pre"},n.body):null,
    role==="principal"||(role==="teacher"&&n.created_by===user.id)?el("p",{class:"mt"},act("Remove",()=>db.from("notices").delete().eq("id",n.id).select("id"),"Removed",again,"Remove this notice for everyone?")):null)):none("No notices yet.")))});
 
-/* ---------- Homework ---------- */
-const H={pair:""};
-PAGE.homework=pageOf("Homework",async(late,again)=>{if(isFam())return famHomework(late,again);
- const pairs=classes.flatMap(c=>c.subjects.map(s=>[c.id+"|"+s,`Grade ${c.name}, ${s}`]));
- const hs=ok(await db.from("homework").select("id,class_id,subject,title,details,due,kind,homework_done(count)").in("class_id",classes.map(c=>c.id)).gte("due",addDays(today(),-14)).order("due",{ascending:false}).limit(200)).filter(h=>pairs.some(p=>p[0]===h.class_id+"|"+h.subject)),quiz=await quizPanel(pairs,again);if(late())return;
- show("Homework",head("Homework and quizzes","Parents and learners see this straight away"),
-  adder("Set homework or a test",f=>{H.pair=v(f,"pair");const[c,...s]=H.pair.split("|");return db.from("homework").insert({class_id:c,school_id:classes.find(x=>x.id===c).school_id,subject:s.join("|"),title:v(f,"title"),details:v(f,"details"),due:v(f,"due"),kind:v(f,"kind")})},again,pick("What is it?","kind",Object.entries(KIND)),pick("Class and subject","pair",pairs,H.pair),field("What to do",{name:"title",maxlength:120,...TX}),area("Details",{name:"details",maxlength:2000}),field("Due on",{name:"due",type:"date",min:today(),value:addDays(today(),1)})),quiz,
-  panel("Homework and tests",hs.length?hs.map(h=>line(`Grade ${classes.find(c=>c.id===h.class_id).name}, ${h.subject}: ${h.title}`,`${KIND[h.kind]}, ${longDay(h.due)}. ${h.kind==="test"||h.kind==="exam"?"":(h.homework_done[0]?.count??0)+" say it is done"}${h.details?". "+h.details:""}`,act("Remove",()=>db.from("homework").delete().eq("id",h.id).select("id"),"Removed",again,"Remove this homework?"))):none("No homework in the last two weeks.")))});
+PAGE.homework=pageOf("Homework",(late,again)=>famHomework(late,again));
 
 /* ---------- Absence notes from parents, inside the family page ---------- */
 /* A parent says a child will be away. The register of the teacher confirms it */
