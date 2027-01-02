@@ -583,6 +583,18 @@ select t.be(2); select t.sees('teacher sees own list','public.meetings',2); sele
 select t.be(1); select t.sees('principal sees all meetings','public.meetings',2);
 select t.be(5); select t.does('parent cancels','delete from public.meetings',1);
 
+-- A parent's phone number and address: 5 is the parent of L1, 10 becomes a second parent of L1
+reset role; insert into public.guardians(learner_id,user_id) values (t.id(201),t.id(10)) on conflict do nothing; set role authenticated;
+select t.be(5); select t.does('parent gives a phone number and address',format('insert into public.family_contacts(learner_id,school_id,phone,address) values (%L,%L,''082'',''Street 1'')',t.id(201),t.id(101)),1);
+select t.does('and changes it','update public.family_contacts set phone=''083''',1); select t.does('not for another child',format('insert into public.family_contacts(learner_id,school_id,phone) values (%L,%L,''1'')',t.id(203),t.id(101)),-1);
+select t.does('nor in the name of someone else',format('insert into public.family_contacts(learner_id,school_id,user_id,phone) values (%L,%L,%L,''1'')',t.id(201),t.id(101),t.id(10)),-1);
+select t.sees('own copy has the address',format('(select 1 where public.learner_file(%L)::text like ''%%Street 1%%'') x',t.id(201)),1);
+select t.does('parent chooses SMS','insert into public.alert_prefs(channel) values (''sms'') on conflict (user_id) do update set channel=excluded.channel',1); select t.does('not something unknown','update public.alert_prefs set channel=''fax''',-1);
+select t.be(10); select t.sees('the other parent does not see the address','public.family_contacts',0); select t.does('nor changes it','update public.family_contacts set phone=''0''',0); select t.sees('nor finds it in the copy',format('(select 1 where public.learner_file(%L)::text like ''%%Street 1%%'') x',t.id(201)),0);
+select t.be(6); select t.sees('the learner does not see it','public.family_contacts',0); select t.be(2); select t.sees('a teacher does not see it','public.family_contacts',0); select t.be(7); select t.sees('another principal does not see it','public.family_contacts',0);
+select t.be(1); select t.sees('the principal sees it','public.family_contacts',1); select t.does('but cannot change it','update public.family_contacts set phone=''0''',0);
+reset role; delete from public.guardians where learner_id=t.id(201) and user_id=t.id(10); delete from public.alert_prefs; set role authenticated;
+
 reset role; insert into public.slips(id,class_id,school_id,title,day,cost) values (t.id(961),t.id(301),t.id(101),'Museum',t.day(4),80); set role authenticated;
 select t.be(5); select t.does('parent signs for a trip',format('insert into public.slip_signs(slip_id,learner_id,signed_name) values (%L,%L,''P'')',t.id(961),t.id(201)),1);
 select t.sees('the cost is on the account',format('public.fee_rows where slip_id=%L and amount=80',t.id(961)),1);
@@ -745,7 +757,7 @@ select t.sees('visitor has a district of three schools','public.schools',3);
 select t.sees('visitor sees the 24 learners of their own school','public.learners',24);
 select t.does('visitor saves a mark','update public.marks set mark=99 where learner_id in (select learner_id from public.guardians) and assessment_id in (select id from public.assessments where term=1 and subject=''Mathematics'')',4);
 select t.sees('visitor gets a history of 25 years','public.past_years',25);
-select t.sees('visitor gets lesson plans, a message and a slip','(select id from public.lesson_plans union all select id from public.threads union all select id from public.slips) x',23);
+select t.sees('visitor gets lesson plans, a message and a slip','(select id from public.lesson_plans union all select id from public.threads union all select id from public.slips) x',24);
 select t.sees('visitor gets logs, applications and circulars','(select id from public.school_log union all select id from public.admissions union all select id from public.circulars) x',20);
 select t.sees('visitor gets class averages','(select id from public.classes where name=''9B'') c, public.class_averages(c.id,2)',9);
 select t.sees('visitor gets three quizzes','public.quizzes',3);
@@ -753,14 +765,14 @@ select t.does('visitor looks as another child of the family','select public.be_l
 select t.does('but not as a classmate','select public.be_learner((select id from public.learners where first_name=''Naledi''))',-1); select t.does('and back','select public.be_learner((select id from public.learners where first_name=''Lerato''))',1);
 select t.does('visitor asks for a book from the list','select public.ask_book((select id from public.learners where first_name=''Lerato''),(select id from public.books where title like ''Mathematics Exam%''),true)',1); select t.sees('at the price of the list','public.book_requests where price=159 and status=''asked'' and title like ''%(PDF)''',1); select t.does('not twice','select public.ask_book((select id from public.learners where first_name=''Lerato''),(select id from public.books where title like ''Mathematics Exam%''),false)',-1);
 select t.sees('visitor hands in a quiz','(select public.hand_in_quiz(id,array[0,1]) r from public.quizzes where title=''Derivatives check'') x where r->>''right''=''2''',1);
-select t.does('visitor adds a pretend document','insert into public.documents(learner_id,school_id,name) select id,school_id,''Parent or guardian''''s ID'' from public.learners where admission_no=''1'' and id in (select learner_id from public.guardians)',1);
+select t.does('visitor adds a pretend document','insert into public.documents(learner_id,school_id,name) select id,school_id,''Proof of residence'' from public.learners where admission_no=''9'' and id in (select learner_id from public.guardians)',1);
 select t.does('visitor cannot add a real file','update public.documents set file=''data:image/jpeg;base64,AAAA'' where name=''Birth certificate''',-1);
 select t.does('visitor cannot make themselves principal','update public.memberships set role=''principal''',-1);
 select t.does('visitor cannot clear trials','select private.clear_old_trials()',-1);
 select t.sees('visitor has the admin view of own schools only','public.admin_summary()',3);
 select t.sees('visitor has the district view','public.district_summary()',3);
 select t.sees('visitor gets the new district pages','(select id from public.interventions union all select id from public.visits union all select id from public.vacancies) x',7);
-select t.sees('visitor gets a parents evening','(select slot from public.meetings union all select slots from public.meeting_days) x',4);
+select t.sees('visitor gets a parents evening','(select slot from public.meetings union all select slots from public.meeting_days) x',2);
 select t.sees('visitor gets alerts of the last days','(select distinct kind from public.family_alerts() where kind<>''absent'') x',4);
 select t.does('visitor books a meeting','select public.book_meeting(m.day_id,m.teacher_id,g.learner_id,0) from (select distinct day_id,teacher_id from public.meetings) m, (select g.learner_id from public.guardians g join public.learners l on l.id=g.learner_id where l.admission_no=''1'' limit 1) g',1);
 select t.does('visitor looks around as support official',format('select public.set_official_job(%L,%L,''support'')',(select district_id from public.platform_admins),auth.uid()),1);

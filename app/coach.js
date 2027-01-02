@@ -12,8 +12,6 @@ const offText=i=>"Called off"+(i.why?": "+i.why:""),itemName=i=>(i.kind==="match
 const resTag=r=>tag(r,/^won/i.test(r)?"g":"");
 const itemLine=(t,i,...right)=>line(itemName(i),longDay(i.day)+(whenOf(t,i)?", "+whenOf(t,i):""),i.off?tag(offText(i),"b"):i.result?resTag(i.result):null,...right);
 /* For the dashboards of learners and parents */
-const sportToday=ts=>ts.flatMap(t=>onDay(t,today()).map(i=>`${t.name}, ${i.kind}${i.note?": "+i.note:""}. ${i.off?offText(i):whenOf(t,i)}`.trim()));
-const teamPanel=t=>{const past=t.team_events.filter(x=>x.day<today()&&x.day>=addDays(today(),-14)).sort((a,b)=>a.day.localeCompare(b.day));return panel(t.name,t.practice?el("p",{class:"soft"},t.practice):null,[...past,...ahead(t).slice(0,5)].map(i=>itemLine(t,i)))};
 
 /* ---------- The coach ---------- */
 const TM={id:"",ev:""};
